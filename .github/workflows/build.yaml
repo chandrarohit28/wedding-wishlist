@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Typecheck, unit tests & production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure git for SHA-256
+        # This repo is a GitHub SHA-256 repo, but the runner's git (2.56)
+        # still defaults `git init` to SHA-1, which makes actions/checkout
+        # fail with "mismatched algorithms: client sha1; server sha256".
+        run: git config --global init.defaultObjectFormat sha256
+
+      - name: Checkout
+        # fetch-depth: 0 = full clone (fetch by ref). SHA-256 repos also
+        # reject the shallow "fetch commit by SHA" that a depth-1 checkout
+        # does, so keep the full clone.
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run vitest unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-dist
+          path: dist
+          if-no-files-found: ignore
