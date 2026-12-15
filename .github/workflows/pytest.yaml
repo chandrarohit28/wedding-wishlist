@@ -11,10 +11,16 @@ jobs:
     name: Pytest repo health checks
     runs-on: ubuntu-latest
     steps:
+      - name: Configure git for SHA-256
+        # This repo is a GitHub SHA-256 repo, but the runner's git (2.56)
+        # still defaults `git init` to SHA-1, which makes actions/checkout
+        # fail with "mismatched algorithms: client sha1; server sha256".
+        run: git config --global init.defaultObjectFormat sha256
+
       - name: Checkout
-        # fetch-depth: 0 = full clone. The repo is a GitHub SHA-256 repo, which
-        # rejects the shallow (fetch-depth: 1) "fetch commit by SHA" that
-        # actions/checkout does by default, so we fetch by ref instead.
+        # fetch-depth: 0 = full clone (fetch by ref). SHA-256 repos also
+        # reject the shallow "fetch commit by SHA" that a depth-1 checkout
+        # does, so keep the full clone.
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
