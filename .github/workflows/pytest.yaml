@@ -12,7 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
+        # fetch-depth: 0 = full clone. The repo is a GitHub SHA-256 repo, which
+        # rejects the shallow (fetch-depth: 1) "fetch commit by SHA" that
+        # actions/checkout does by default, so we fetch by ref instead.
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
