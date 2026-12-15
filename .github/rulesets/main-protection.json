@@ -1,0 +1,31 @@
+{
+  "_comment": [
+    "Native branch ruleset for 'main' — NOT in effect until applied.",
+    "GitHub blocks it on free accounts for private repos (403: 'Upgrade to GitHub Pro or make this repository public').",
+    "To apply once protection is available (repo public or GitHub Pro):",
+    "  curl -X PUT -H 'Authorization: token <TOKEN>' -H 'Accept: application/vnd.github+json' \\",
+    "    https://api.github.com/repos/chandrarohit28/wedding-wishlist/rulesets \\",
+    "    -d @.github/rulesets/main-protection.json",
+    "The CI workflow .github/workflows/branch-rules.yaml enforces the naming rule meanwhile."
+  ],
+  "name": "main branch protection",
+  "target": "branch",
+  "mode": "active",
+  "enforcement_origin": "Organization",
+  "bypass_actors": [],
+  "rules": [
+    {
+      "type": "branch_name_pattern",
+      "parameters": {
+        "pattern": "^(main|(feat|fix|chore|docs|ci|test|refactor|perf|release|hotfix)(/[a-z0-9._-]+)*)$"
+      }
+    },
+    {
+      "type": "create_branch",
+      "parameters": {
+        "create_branch": false,
+        "required_reviews_from_code_owners": 1
+      }
+    }
+  ]
+}

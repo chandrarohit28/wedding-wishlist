@@ -1,0 +1,5 @@
+# Default: the owner of every file in the repo.
+# GitHub pre-assigns this user as a suggested reviewer on every PR, and
+# (once a ruleset or branch protection is enabled — free on public/Pro)
+# their review becomes required before merging.
+* @chandrarohit28

@@ -1,0 +1,43 @@
+name: Branch naming
+
+# Enforces the branch-creation convention on the free plan, where native
+# branch protection / rulesets are unavailable for private repos.
+# Runs on every branch push and on the head of every PR (no checkout step
+# needed, so this is immune to the SHA-256 checkout quirk of this repo).
+#
+# Convention: `main`, or `<type>/<slug>` with type in
+# {feat, fix, chore, docs, ci, test, refactor, perf, release, hotfix}
+# and slug lowercase kebab-case. Examples: feat/task-editing, fix/checkout.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  branch-naming:
+    name: Validate branch name
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name
+        env:
+          # PR events -> source branch; branch pushes -> pushed branch;
+          # tag pushes / branch deletions -> empty (skip).
+          CHECK_NAME: ${{ github.head_ref || (github.ref_type == 'branch' && github.ref_name) || '' }}
+        run: |
+          set -euo pipefail
+          NAME="$CHECK_NAME"
+          if [ -z "$NAME" ]; then
+            echo "No branch to validate (tag push or deletion); skipping."
+            exit 0
+          fi
+          echo "Validating branch name: $NAME"
+          if [[ "$NAME" =~ ^(main|(feat|fix|chore|docs|ci|test|refactor|perf|release|hotfix)(/[a-z0-9._-]+)*)$ ]]; then
+            echo "Branch name is OK."
+          else
+            echo "::error::Branch '$NAME' violates the naming convention."
+            echo "Use 'main', or '<type>/<slug>' where type is one of"
+            echo "feat|fix|chore|docs|ci|test|refactor|perf|release|hotfix"
+            echo "and slug is lowercase kebab-case."
+            echo "Examples: feat/task-editing, fix/sha256-checkout, chore/dep-bump."
+            exit 1
+          fi
