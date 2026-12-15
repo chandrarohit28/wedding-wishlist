@@ -1,0 +1,89 @@
+export type CategoryId =
+  | 'organisieren'
+  | 'kuchen'
+  | 'basteln'
+  | 'kaufen'
+  | 'deko'
+  | 'kurz-davor'
+  | 'mitbringen'
+  | 'am-tag'
+  | 'sonstiges'
+
+export interface Category {
+  id: CategoryId
+  de: string
+  en: string
+  color: string
+  icon: string
+}
+
+export interface Task {
+  id: string
+  title: string
+  notes?: string
+  done: boolean
+  category: CategoryId
+  assignee?: string
+  dueDate?: string // ISO yyyy-mm-dd
+  important?: boolean
+  updatedAt: number
+  updatedBy: string
+  completedAt?: number
+  completedBy?: string
+}
+
+export type PaymentStatus = 'open' | 'partial' | 'paid'
+
+export interface Payment {
+  id: string
+  name: string
+  vendor?: string
+  amount?: number // total cost (Gesamtbetrag)
+  paidAmount?: number // paid so far / down payment (Anzahlung)
+  currency: string
+  dueDate?: string
+  status: PaymentStatus
+  notes?: string
+  updatedAt: number
+  updatedBy: string
+}
+
+export type GuestStatus = 'invited' | 'confirmed' | 'declined' | 'pending'
+
+export interface Guest {
+  id: string
+  name: string
+  plusOne?: number // 0/1/2
+  status: GuestStatus
+  meal?: string
+  table?: string
+  notes?: string
+  updatedAt: number
+  updatedBy: string
+}
+
+export interface Settings {
+  coupleNames: string // e.g. "Rohit & Ke"
+  weddingDate?: string // ISO
+  venue?: string
+  totalBudget?: number
+  currency: string
+}
+
+export type ActivityKind = 'task' | 'payment' | 'guest' | 'system'
+
+export interface ActivityItem {
+  id: string
+  ts: number
+  user: string
+  message: string
+  kind: ActivityKind
+}
+
+export interface AppData {
+  tasks: Task[]
+  payments: Payment[]
+  guests: Guest[]
+  activity: ActivityItem[]
+  settings: Settings
+}

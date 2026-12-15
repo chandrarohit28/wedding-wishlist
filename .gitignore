@@ -1,0 +1,11 @@
+node_modules
+dist
+*.local
+.vite
+.env
+.env.*
+!.env.example
+# tsc build-info & stray emitted config copies
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
