@@ -5,10 +5,11 @@ import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
 import Payments from './views/Payments'
 import Guests from './views/Guests'
+import Seating from './views/Seating'
 import Activity from './views/Activity'
 import type { CategoryId } from './types'
 
-export type Tab = 'dashboard' | 'tasks' | 'payments' | 'guests' | 'activity'
+export type Tab = 'dashboard' | 'tasks' | 'payments' | 'guests' | 'seating' | 'activity'
 
 export default function App() {
   const { userName, t, dispatch, data } = useStore()
@@ -48,6 +49,7 @@ export default function App() {
     { id: 'tasks', label: t('tasks'), icon: '✅' },
     { id: 'payments', label: t('payments'), icon: '💶' },
     { id: 'guests', label: t('guests'), icon: '👥' },
+    { id: 'seating', label: t('seating'), icon: '🪑' },
     { id: 'activity', label: t('activity'), icon: '🕑' },
   ]
 
@@ -101,6 +103,8 @@ export default function App() {
         return <Payments />
       case 'guests':
         return <Guests />
+      case 'seating':
+        return <Seating />
       case 'activity':
         return <Activity />
     }

@@ -70,7 +70,16 @@ export interface Settings {
   currency: string
 }
 
-export type ActivityKind = 'task' | 'payment' | 'guest' | 'system'
+export interface SeatingTable {
+  id: string
+  name: string
+  capacity: number // number of seats (people)
+  guestIds: string[] // ordered list of seated guest ids
+  updatedAt: number
+  updatedBy: string
+}
+
+export type ActivityKind = 'task' | 'payment' | 'guest' | 'seating' | 'system'
 
 export interface ActivityItem {
   id: string
@@ -86,4 +95,5 @@ export interface AppData {
   guests: Guest[]
   activity: ActivityItem[]
   settings: Settings
+  seatingTables?: SeatingTable[] // optional: older saves have no seating plan yet
 }
