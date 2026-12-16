@@ -14,6 +14,7 @@ import type {
   Guest,
   Payment,
   PaymentStatus,
+  SeatingTable,
   Settings,
   Task,
 } from './types'
@@ -41,6 +42,7 @@ type Action =
   | { type: 'addGuest'; guest: Guest; user: string }
   | { type: 'updateGuest'; guest: Guest; user: string }
   | { type: 'deleteGuest'; id: string; user: string }
+  | { type: 'setSeatingTables'; tables: SeatingTable[]; user: string; message: string }
   | { type: 'updateSettings'; settings: Partial<Settings>; user: string }
   | { type: 'setLang'; lang: Lang }
   | { type: 'setName'; name: string | null }
@@ -141,10 +143,20 @@ function reducer(state: State, action: Action): State {
     }
     case 'deleteGuest': {
       const g = state.data.guests.find((x) => x.id === action.id)
-      const data = { ...state.data, guests: state.data.guests.filter((x) => x.id !== action.id) }
+      const guests = state.data.guests.filter((x) => x.id !== action.id)
+      const seatingTables = (state.data.seatingTables ?? []).map((t) =>
+        t.guestIds.includes(action.id)
+          ? { ...t, guestIds: t.guestIds.filter((id) => id !== action.id), updatedAt: Date.now(), updatedBy: user }
+          : t,
+      )
+      const data = { ...state.data, guests, seatingTables }
       return g
         ? { ...state, data: log(data, user, `gelöscht Gast „${g.name}“`, 'guest') }
         : { ...state, data }
+    }
+    case 'setSeatingTables': {
+      const data = { ...state.data, seatingTables: action.tables }
+      return { ...state, data: log(data, user, action.message, 'seating') }
     }
     case 'updateSettings': {
       const data = { ...state.data, settings: { ...state.data.settings, ...action.settings } }
@@ -161,9 +173,57 @@ function reducer(state: State, action: Action): State {
 
 function migrate(data: AppData): AppData {
   // Older saved versions may lack guests/settings (e.g. pre-v2 schema).
+  const guests = data.guests ?? []
+
+  // A saved (or seeded) dataset that predates the seating plan has no
+  // seatingTables key at all — in that case only, fold the old free-form
+  // guest table tags into real tables. An explicitly empty array means the
+  // user deleted all tables and must not be resurrected on the next load.
+  const hasSeating = data.seatingTables !== undefined
+  let tables: SeatingTable[] = hasSeating ? data.seatingTables! : []
+
+  // One-time migration of legacy guest table tags (e.g. "T3" on the guest).
+  if (!hasSeating && tables.length === 0) {
+    const groups = new Map<string, { tag: string; ids: string[] }>()
+    for (const g of guests) {
+      const tag = g.table?.trim()
+      if (!tag || g.status === 'declined') continue
+      const key = tag.toLowerCase()
+      let grp = groups.get(key)
+      if (!grp) {
+        grp = { tag, ids: [] }
+        groups.set(key, grp)
+      }
+      if (!grp.ids.includes(g.id)) grp.ids.push(g.id)
+    }
+    if (groups.size > 0) {
+      tables = [...groups.entries()].map(([key, { tag, ids }]) => ({
+        id: `legacy-table-${key}`,
+        name: tag,
+        capacity: Math.max(8, ids.length),
+        guestIds: ids,
+        updatedAt: 0,
+        updatedBy: 'Import',
+      }))
+    }
+  }
+
+  // Drop stale guest ids and de-duplicate: a guest can sit at only one table.
+  const known = new Set(guests.map((g) => g.id))
+  const seatedOnce = new Set<string>()
+  tables = tables.map((t) => ({
+    ...t,
+    guestIds: t.guestIds.filter((gid) => {
+      if (!known.has(gid) || seatedOnce.has(gid)) return false
+      seatedOnce.add(gid)
+      return true
+    }),
+  }))
+
   return {
     ...data,
-    guests: data.guests ?? [],
+    guests,
+    seatingTables: tables,
     settings: data.settings ?? { currency: '€', coupleNames: '' },
   }
 }
@@ -249,4 +309,12 @@ export function paymentRemaining(p: Payment): number {
 /** The down payment recorded so far, defaulting to 0. */
 export function paymentPaid(p: Payment): number {
   return p.paidAmount || 0
+}
+
+/** The seating-table name a guest is assigned to (or null when unseated). */
+export function guestTableName(data: AppData, guestId: string): string | null {
+  for (const t of data.seatingTables ?? []) {
+    if (t.guestIds.includes(guestId)) return t.name
+  }
+  return null
 }

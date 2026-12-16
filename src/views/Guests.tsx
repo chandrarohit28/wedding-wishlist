@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useStore } from '../store'
+import { guestTableName, useStore } from '../store'
 import type { Guest, GuestStatus } from '../types'
 import { timeAgo } from '../time'
 
@@ -81,6 +81,7 @@ export default function Guests() {
 
   function GuestRow({ g, statusLabel }: { g: Guest; statusLabel: Record<GuestStatus, string> }) {
     const lastUser = g.updatedBy === userName ? t('you') : g.updatedBy
+    const seatTable = guestTableName(data, g.id)
     const initials = g.name
       .split(/\s+/)
       .slice(0, 2)
@@ -92,7 +93,8 @@ export default function Guests() {
         <div className="guest-info">
           <div className="guest-name">{g.name}</div>
           <div className="guest-meta">
-            {g.table && <>Tisch {g.table} · </>}
+            {seatTable && <>🪑 {t('guestSeatedMsg')} {seatTable} · </>}
+            {!seatTable && g.table && <>Tisch {g.table} · </>}
             {(g.plusOne ?? 0) > 0 && <>{g.plusOne} {t('plusOne')} · </>}
             {g.meal && <>🍽 {g.meal} · </>}
             {t('lastChanged')} {lastUser}

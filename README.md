@@ -4,6 +4,12 @@ A shared, bilingual (German/English) wedding-planning app for the phone. Organiz
 tasks, payments and deadlines, shows a progress dashboard, and records **who changed
 what and when** ("last changed by <name>").
 
+Features a **seating plan** tab: create named tables with a chosen size, place guests
+by tapping their chip and picking a destination (or a waiting-list card below), and
+import whole name lists at once — known guests are seated, unknown ones are offered
+as new guests. Auto-arrange seats everyone remaining in one tap and grows tables
+when space runs out.
+
 Built as a **PWA** (progressive web app): open it in Safari, tap **Share → Add to
 Home Screen** — it installs like a native app, no App Store needed.
 
