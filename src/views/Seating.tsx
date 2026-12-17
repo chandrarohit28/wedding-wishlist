@@ -10,7 +10,6 @@ import {
   moveGuest,
   nextTableNumber,
   parseGuestNames,
-  placeGuests,
   seatableGuests,
   suggestCapacity,
   uid,
@@ -136,9 +135,10 @@ export default function Seating() {
     const { known, unknown } = parseGuestNames(text, data.guests)
     if (known.length === 0 && unknown.length === 0) return
     let baseTables = tables
-    let extraMsg = ''
-    if (createUnknown) {
-      // Create the unknown names as new (invited) guests first, then seat them.
+    let totalImported = known.length
+
+    if (createUnknown && unknown.length > 0) {
+      // Create the unknown names as new (invited) guests first.
       const fresh = unknown.map((n) => ({
         id: uid('guest'),
         name: n,
@@ -147,22 +147,20 @@ export default function Seating() {
         updatedBy: user,
       }))
       fresh.forEach((g) => dispatch({ type: 'addGuest', guest: g, user }))
-      const res = placeGuests(baseTables, [...known, ...fresh], 'T', user)
-      baseTables = res.tables
-      extraMsg = lang === 'de' ? `, ${unknown.length} neu angelegt` : `, ${unknown.length} new guests`
-    } else {
-      const res = placeGuests(baseTables, known, 'T', user)
-      baseTables = res.tables
+      totalImported += unknown.length
     }
+
     save(
       baseTables,
       lang === 'de'
-        ? `✦ ${known.length} ${known.length === 1 ? 'Gast' : 'Gäste'} importiert${extraMsg}`
-        : `✦ ${known.length} guest${known.length === 1 ? '' : 's'} imported${extraMsg}`,
+        ? `✦ ${totalImported} Gäste importiert (Warteliste)`
+        : `✦ ${totalImported} guests imported (waiting list)`,
     )
     setImportOpen(false)
     toastFor(
-      lang === 'de' ? `✦ ${known.length + (createUnknown ? unknown.length : 0)} Gäste platziert` : `✦ ${known.length + (createUnknown ? unknown.length : 0)} guests seated`,
+      lang === 'de'
+        ? `✦ ${totalImported} Gäste auf die Warteliste gesetzt`
+        : `✦ ${totalImported} guests added to the waiting list`,
     )
   }
 
