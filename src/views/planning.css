@@ -1,0 +1,25 @@
+.payments-view .pay-summary > :not(.ps-cell) {grid-column:1/-1;font-size:14px}
+.payments-view .pay-summary, .payments-view .pay, .task-table { overflow-wrap:anywhere }
+.payments-view .pay.is-paid {opacity:1}
+.payments-view .pay-record {flex:1 1 260px; justify-content:start;flex-wrap:wrap}
+.payments-view .pay-record input {flex:1; min-width:85px}
+.payments-view .pay-due-date {color:var(--ink-2)}
+.payments-view .plan-warning, .plan-warning {color:var(--danger);font-size:14px}
+.task-status {border:1px solid var(--line);border-radius:8px;padding:8px 4px;color:var(--ink);background:var(--bg);font-size:14px;max-width:100%}
+.is-done .task-status {background:var(--ok-soft)}
+@media(max-width:680px) {
+  .task-table-wrap .task-table, .task-table tbody {display:block;min-width:0}
+  .task-table thead {display:none}
+  .task-table .task-row {display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px;border-bottom:1px solid var(--line);gap:8px}
+  .task-table .task-row td {border:none;padding:0;min-width:0}
+  .task-table .cell-title {grid-column:1;grid-row:1}
+  .task-table .cell-actions {grid-column:2;grid-row:1}
+  .task-table .cell-cat {grid-column:1/-1;grid-row:2}
+  .task-table .cell-status {grid-column:1;grid-row:3}
+  .task-table .cell-due {grid-column:2;grid-row:3}
+  .task-table .edit-row, .task-table .edit-row td {display:block}
+}
+@media(max-width:460px){
+  .payments-view .pay-summary {grid-template-columns:1fr}
+  .payments-view .ps-cell {display:flex;justify-content:space-between;align-items:center;gap:12px}
+}

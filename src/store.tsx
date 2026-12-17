@@ -4,6 +4,8 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
+  useState,
   type Dispatch,
   type ReactNode,
 } from 'react'
@@ -13,18 +15,14 @@ import type {
   AppData,
   Guest,
   Payment,
-  PaymentStatus,
   SeatingTable,
   Settings,
   Task,
   TaskStatus,
 } from './types'
-import { buildSeedData } from './seed'
+import { DATA_KEY, NAME_KEY, downloadPlan, loadPlan, savePlan, type StorageIssue } from './persistence'
 import type { Lang, T } from './i18n'
 import { STRINGS } from './i18n'
-
-const DATA_KEY = 'wedding-data-v1'
-const NAME_KEY = 'wedding-user-name'
 
 type State = {
   data: AppData
@@ -59,8 +57,13 @@ function log(data: AppData, user: string, message: string, kind: ActivityKind): 
   return { ...data, activity: [item, ...data.activity].slice(0, 200) }
 }
 
-function reducer(state: State, action: Action): State {
-  const user = state.userName || 'Unbekannt'
+export function reducer(state: State, action: Action): State {
+  const en = state.lang === 'en'
+  const user = state.userName || (en ? 'Unknown' : 'Unbekannt')
+  if (action.type === 'addGuest' || action.type === 'updateGuest') {
+    const companions = action.guest.plusOne ?? 0
+    if (!Number.isInteger(companions) || companions < 0 || companions > 59) return state
+  }
   switch (action.type) {
     case 'setTaskStatus': {
       const task = state.data.tasks.find((t) => t.id === action.id)
@@ -80,32 +83,40 @@ function reducer(state: State, action: Action): State {
         ...state.data,
         tasks: state.data.tasks.map((t) => (t.id === task.id ? updated : t)),
       }
-      const msg = becameDone ? '✓ erledigt' : '⇄ Status geändert'
+      const msg = en ? (becameDone ? '✓ Completed' : 'Changed status') : (becameDone ? '✓ erledigt' : '⇄ Status geändert')
       return { ...state, data: log(data, user, `${msg} „${task.title}“`, 'task') }
     }
     case 'addTask': {
+      if (state.data.tasks.some(t => t.id === action.task.id)) return state
       const data = { ...state.data, tasks: [...state.data.tasks, action.task] }
-      return { ...state, data: log(data, user, `+ neue Aufgabe „${action.task.title}“`, 'task') }
+      return { ...state, data: log(data, user, `${en ? 'Added task' : '+ neue Aufgabe'} „${action.task.title}“`, 'task') }
     }
     case 'updateTask': {
+      const now = Date.now()
+      const done = action.task.status === 'done'
       const data = {
         ...state.data,
         tasks: state.data.tasks.map((t) =>
-          t.id === action.task.id ? { ...action.task, updatedAt: Date.now(), updatedBy: user } : t,
+          t.id === action.task.id ? {
+            ...action.task, updatedAt: now, updatedBy: user,
+            completedAt: done ? t.completedAt ?? now : undefined,
+            completedBy: done ? t.completedBy ?? user : undefined,
+          } : t,
         ),
       }
-      return { ...state, data: log(data, user, `bearbeitet „${action.task.title}“`, 'task') }
+      return { ...state, data: log(data, user, `${en ? 'Edited task' : 'bearbeitet'} „${action.task.title}“`, 'task') }
     }
     case 'deleteTask': {
       const task = state.data.tasks.find((t) => t.id === action.id)
       const data = { ...state.data, tasks: state.data.tasks.filter((t) => t.id !== action.id) }
       return task
-        ? { ...state, data: log(data, user, `gelöscht „${task.title}“`, 'task') }
+        ? { ...state, data: log(data, user, `${en ? 'Deleted task' : 'gelöscht'} „${task.title}“`, 'task') }
         : { ...state, data }
     }
     case 'addPayment': {
+      if (state.data.payments.some(p => p.id === action.payment.id)) return state
       const data = { ...state.data, payments: [...state.data.payments, action.payment] }
-      return { ...state, data: log(data, user, `+ neue Zahlung „${action.payment.name}“`, 'payment') }
+      return { ...state, data: log(data, user, `${en ? 'Added payment' : '+ neue Zahlung'} „${action.payment.name}“`, 'payment') }
     }
     case 'updatePayment': {
       const data = {
@@ -116,22 +127,26 @@ function reducer(state: State, action: Action): State {
             : p,
         ),
       }
-      return { ...state, data: log(data, user, `bearbeitet Zahlung „${action.payment.name}“`, 'payment') }
+      return { ...state, data: log(data, user, `${en ? 'Edited payment' : 'bearbeitet Zahlung'} „${action.payment.name}“`, 'payment') }
     }
     case 'deletePayment': {
       const p = state.data.payments.find((x) => x.id === action.id)
       const data = { ...state.data, payments: state.data.payments.filter((x) => x.id !== action.id) }
       return p
-        ? { ...state, data: log(data, user, `gelöscht Zahlung „${p.name}“`, 'payment') }
+        ? { ...state, data: log(data, user, `${en ? 'Deleted payment' : 'gelöscht Zahlung'} „${p.name}“`, 'payment') }
         : { ...state, data }
     }
     case 'addGuest': {
+      if (state.data.guests.some(g => g.id === action.guest.id)) return state
       const data = { ...state.data, guests: [...state.data.guests, action.guest] }
-      return { ...state, data: log(data, user, `+ Gast „${action.guest.name}“`, 'guest') }
+      return { ...state, data: log(data, user, `${en ? 'Added guest' : '+ Gast'} „${action.guest.name}“`, 'guest') }
     }
     case 'updateGuest': {
       const data = {
         ...state.data,
+        seatingTables: action.guest.status === 'declined'
+          ? withoutGuest(state.data, action.guest.id, user)
+          : state.data.seatingTables,
         guests: state.data.guests.map((g) =>
           g.id === action.guest.id
             ? { ...action.guest, updatedAt: Date.now(), updatedBy: user }
@@ -140,35 +155,34 @@ function reducer(state: State, action: Action): State {
       }
       const label: Record<Guest['status'], string> = {
         confirmed: 'bestätigt',
-        declined: 'absagen',
+        declined: 'abgesagt',
         pending: 'ausstehend',
         invited: 'eingeladen',
       }
       return {
         ...state,
-        data: log(data, user, `Gast „${action.guest.name}“ → ${label[action.guest.status]}`, 'guest'),
+        data: log(data, user, en ? `Guest “${action.guest.name}” → ${action.guest.status}` : `Gast „${action.guest.name}“ → ${label[action.guest.status]}`, 'guest'),
       }
     }
     case 'deleteGuest': {
       const g = state.data.guests.find((x) => x.id === action.id)
       const guests = state.data.guests.filter((x) => x.id !== action.id)
-      const seatingTables = (state.data.seatingTables ?? []).map((t) =>
-        t.guestIds.includes(action.id)
-          ? { ...t, guestIds: t.guestIds.filter((id) => id !== action.id), updatedAt: Date.now(), updatedBy: user }
-          : t,
-      )
+      const seatingTables = withoutGuest(state.data, action.id, user)
       const data = { ...state.data, guests, seatingTables }
       return g
-        ? { ...state, data: log(data, user, `gelöscht Gast „${g.name}“`, 'guest') }
+        ? { ...state, data: log(data, user, `${en ? 'Deleted guest' : 'gelöscht Gast'} „${g.name}“`, 'guest') }
         : { ...state, data }
     }
     case 'setSeatingTables': {
+      const previous = new Map(state.data.seatingTables?.map(t => [t.id, t.capacity]))
+      if (action.tables.some(t => !Number.isInteger(t.capacity) || t.capacity < 1 ||
+          t.capacity > Math.max(60, previous.get(t.id) ?? 0))) return state
       const data = { ...state.data, seatingTables: action.tables }
       return { ...state, data: log(data, user, action.message, 'seating') }
     }
     case 'updateSettings': {
       const data = { ...state.data, settings: { ...state.data.settings, ...action.settings } }
-      return { ...state, data: log(data, user, 'Einstellungen aktualisiert', 'system') }
+      return { ...state, data: log(data, user, en ? 'Updated settings' : 'Einstellungen aktualisiert', 'system') }
     }
     case 'setLang':
       return { ...state, lang: action.lang }
@@ -179,84 +193,17 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-function migrate(data: AppData): AppData {
-  // Older saved versions may lack guests/settings (e.g. pre-v2 schema).
-  const guests = data.guests ?? []
-
-  // A saved (or seeded) dataset that predates the seating plan has no
-  // seatingTables key at all — in that case only, fold the old free-form
-  // guest table tags into real tables. An explicitly empty array means the
-  // user deleted all tables and must not be resurrected on the next load.
-  const hasSeating = data.seatingTables !== undefined
-  let tables: SeatingTable[] = hasSeating ? data.seatingTables! : []
-
-  // One-time migration of legacy guest table tags (e.g. "T3" on the guest).
-  if (!hasSeating && tables.length === 0) {
-    const groups = new Map<string, { tag: string; ids: string[] }>()
-    for (const g of guests) {
-      const tag = g.table?.trim()
-      if (!tag || g.status === 'declined') continue
-      const key = tag.toLowerCase()
-      let grp = groups.get(key)
-      if (!grp) {
-        grp = { tag, ids: [] }
-        groups.set(key, grp)
-      }
-      if (!grp.ids.includes(g.id)) grp.ids.push(g.id)
-    }
-    if (groups.size > 0) {
-      tables = [...groups.entries()].map(([key, { tag, ids }]) => ({
-        id: `legacy-table-${key}`,
-        name: tag,
-        capacity: Math.max(8, ids.length),
-        guestIds: ids,
-        updatedAt: 0,
-        updatedBy: 'Import',
-      }))
-    }
-  }
-
-  // Drop stale guest ids and de-duplicate: a guest can sit at only one table.
-  const known = new Set(guests.map((g) => g.id))
-  const seatedOnce = new Set<string>()
-  tables = tables.map((t) => ({
-    ...t,
-    guestIds: t.guestIds.filter((gid) => {
-      if (!known.has(gid) || seatedOnce.has(gid)) return false
-      seatedOnce.add(gid)
-      return true
-    }),
-  }))
-
-  // Even older ones used a boolean `done` on tasks — upgrade to the
-  // not-started / in-progress / half-done / done status model.
-  const tasks = (data.tasks ?? []).map((task) => {
-    const t = task as Task & { done?: boolean }
-    if (t.status != null) return t
-    return { ...t, status: (t.done ? 'done' : 'not-started') as Task['status'] }
-  })
-
-  return {
-    ...data,
-    tasks,
-    guests,
-    seatingTables: tables,
-    settings: data.settings ?? { currency: '€', coupleNames: '' },
-  }
+function withoutGuest(data: AppData, id: string, user: string) {
+  return (data.seatingTables ?? []).map(t => t.guestIds.includes(id)
+    ? { ...t, guestIds: t.guestIds.filter(g => g !== id), updatedAt: Date.now(), updatedBy: user }
+    : t)
 }
 
-function loadInitial(): State {
-  let data: AppData
-  try {
-    const raw = localStorage.getItem(DATA_KEY)
-    data = migrate(raw ? (JSON.parse(raw) as AppData) : buildSeedData())
-  } catch {
-    data = buildSeedData()
-  }
+function loadInitial(data: AppData): State {
   let lang: Lang
   let userName: string | null = null
   try {
-    lang = (localStorage.getItem('wedding-lang') as Lang) || 'de'
+    lang = localStorage.getItem('wedding-lang') === 'en' ? 'en' : 'de'
     userName = localStorage.getItem(NAME_KEY)
   } catch {
     lang = 'de'
@@ -271,22 +218,45 @@ export interface Store {
   t: (k: keyof T) => string
   t2: (k: keyof T, fallback: string) => string
   dispatch: Dispatch<Action>
+  restore: (plan: AppData) => StorageIssue
 }
 
 const StoreContext = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, loadInitial)
+  const [initial] = useState(loadPlan)
+  const [state, dispatch] = useReducer(reducer, initial.data, loadInitial)
+  const [issue, setIssue] = useState(initial.issue)
+  const previous = useRef(initial.raw)
+
+  useEffect(() => {
+    function checkStorage(e: StorageEvent) {
+      if ((e.key === DATA_KEY || e.key === null) && e.newValue !== previous.current) {
+        setIssue('conflict')
+      }
+    }
+    window.addEventListener('storage', checkStorage)
+    return () => window.removeEventListener('storage', checkStorage)
+  }, [])
+
+  useEffect(() => {
+    // Never overwrite unreadable saves or rewrite a plan on mount.
+    if (initial.issue === 'corrupt' || initial.data === state.data) return
+    const raw = JSON.stringify(state.data)
+    const failure = savePlan(previous.current, raw)
+    if (!failure) previous.current = raw
+    setIssue(failure)
+  }, [initial, state.data])
 
   useEffect(() => {
     try {
-      localStorage.setItem(DATA_KEY, JSON.stringify(state.data))
       localStorage.setItem('wedding-lang', state.lang)
       if (state.userName !== null) localStorage.setItem(NAME_KEY, state.userName)
+      else localStorage.removeItem(NAME_KEY)
     } catch {
-      /* storage full or unavailable */
+      /* preferences are optional */
     }
-  }, [state])
+  }, [state.lang, state.userName])
 
   const t = useMemo(
     () => (k: keyof T) => STRINGS[state.lang][k] ?? STRINGS.de[k],
@@ -300,9 +270,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     t,
     t2: (k, fb) => t(k) || fb,
     dispatch,
+    restore: plan => savePlan(previous.current, JSON.stringify(plan)),
   }
 
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
+  const en = state.lang === 'en'
+  const messages = {
+    corrupt: en ? 'Saved plan unreadable. Saving paused. Download the original before restoring a backup.' : 'Plan unlesbar. Speichern pausiert. Original vor der Wiederherstellung herunterladen.',
+    conflict: en ? 'Plan changed in another tab. Export any unsaved changes here, then reload.' : 'Plan in anderem Tab geändert. Ungespeicherte Änderungen exportieren, dann neu laden.',
+    unavailable: en ? 'Storage full or unavailable. Changes are unsaved. Download a backup before leaving.' : 'Speicher voll oder gesperrt. Änderungen ungespeichert. Vor dem Verlassen Sicherung herunterladen.',
+  }
+  return <StoreContext.Provider value={store}>
+    {issue && <div role="alert" style={{ background: '#fff2ca', color: '#592c09', padding: 12, textAlign: 'center' }}>
+      {messages[issue]}{' '}
+      {initial.issue === 'corrupt' && initial.raw !== null &&
+        <button className="btn sm" onClick={() => downloadPlan(initial.raw!)}>Original</button>}
+      <button className="btn sm" onClick={() => downloadPlan(JSON.stringify(state.data))}>
+        {en ? 'Export this tab' : 'Diesen Tab exportieren'}
+      </button>
+    </div>}
+    {children}
+  </StoreContext.Provider>
 }
 
 export function useStore(): Store {
@@ -311,22 +298,7 @@ export function useStore(): Store {
   return s
 }
 
-export function paymentStatusOf(p: Payment): PaymentStatus {
-  if (p.status === 'paid') return 'paid'
-  if (p.amount && p.paidAmount && p.paidAmount > 0 && p.paidAmount < p.amount) return 'partial'
-  return p.status
-}
-
-/** What is still owed for a payment (total − paid so far), clamped to ≥ 0. */
-export function paymentRemaining(p: Payment): number {
-  if (p.amount == null) return 0
-  return Math.max(p.amount - (p.paidAmount || 0), 0)
-}
-
-/** The down payment recorded so far, defaulting to 0. */
-export function paymentPaid(p: Payment): number {
-  return p.paidAmount || 0
-}
+export { paymentStatusOf, paymentRemaining, paymentPaid } from './planning'
 
 /** The seating-table name a guest is assigned to (or null when unseated). */
 export function guestTableName(data: AppData, guestId: string): string | null {

@@ -1,9 +1,7 @@
--- Supabase (Postgres) schema for shared, real-time wedding planning.
--- Free tier: 500 MB DB, 50,000 rows/mo realtime, 100k MAU. Plenty for one wedding.
---
--- Every row carries updated_by + updated_at so the UI can show "last changed by <name>".
--- Run this once in the Supabase SQL editor, then point the app's sync layer at it.
-
+-- Legacy tables only. The client stores data locally and does not use this schema.
+-- Existing installations can run this script to remove the original public policies.
+-- Do not grant client access until authenticated wedding membership is implemented.
+begin;
 create table if not exists tasks (
   id text primary key,
   title text not null,
@@ -45,20 +43,13 @@ create table if not exists activity (
   kind text not null default 'task' check (kind in ('task','payment','system'))
 );
 
--- Enable realtime for the three tables.
-alter publication realtime_publication add table tasks, payments, activity;
--- (If the publication does not exist yet:  create publication realtime_publication;
---  then add the tables as above.)
+alter table public.tasks enable row level security;
+alter table public.payments enable row level security;
+alter table public.activity enable row level security;
 
--- Row Level Security: open to the shared link. No anonymous auth for a wedding
--- is intentional — anyone with the link can read/write. Set anon policies.
-alter table tasks enable row level security;
-alter table payments enable row level security;
-alter table activity enable row level security;
+drop policy if exists tasks_open on public.tasks;
+drop policy if exists payments_open on public.payments;
+drop policy if exists activity_open on public.activity;
+revoke all on table public.tasks, public.payments, public.activity from public, anon, authenticated;
 
-create policy tasks_open on tasks for all to anon using (true) with check (true);
-create policy payments_open on payments for all to anon using (true) with check (true);
-create policy activity_open on activity for all to anon using (true) with check (true);
-
--- Helpful index: list activity newest first.
-create index if not exists activity_ts_idx on activity (ts desc);
+commit;

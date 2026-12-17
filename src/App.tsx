@@ -1,228 +1,155 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, CalendarHeart, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
 import { useStore } from './store'
-import type { Lang, Translation } from './i18n'
 import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
 import Payments from './views/Payments'
 import Guests from './views/Guests'
 import Seating from './views/Seating'
 import Activity from './views/Activity'
-import type { CategoryId } from './types'
+import { BackupControls } from './BackupControls'
+import { currencies } from './money'
+import { starterTasks } from './seed'
 
-export type Tab = 'dashboard' | 'tasks' | 'payments' | 'guests' | 'seating' | 'activity'
+const icons = { dashboard: LayoutDashboard, tasks: CheckSquare, payments: Wallet, guests: Users, seating: Armchair, activity: History }
+export type Tab = keyof typeof icons
+export type { Lang } from './i18n'
 
 export default function App() {
-  const { userName, t, dispatch, data } = useStore()
+  const { userName, lang, t, dispatch } = useStore()
   const [tab, setTab] = useState<Tab>('dashboard')
   const [taskFocus, setTaskFocus] = useState<TaskFocus | null>(null)
-  const headerRef = useRef<HTMLElement>(null)
-
-  // Measure the sticky header so section headers can pin just beneath it.
+  const header = useRef<HTMLElement>(null)
+  const [editing, setEditing] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    const el = headerRef.current
-    if (!el) return
-    const set = () => {
-      document.documentElement.style.setProperty('--app-header-h', `${el.offsetHeight}px`)
-    }
-    set()
-    const obs = new ResizeObserver(set)
+    document.documentElement.lang = lang
+    document.title = 'WishList · ' + (lang === 'de' ? 'Hochzeitsplaner' : 'Wedding planner')
+  }, [lang])
+  useEffect(() => {
+    const el = header.current!
+    const obs = new ResizeObserver(() => document.documentElement.style.setProperty('--app-header-h', el.offsetHeight + 'px'))
     obs.observe(el)
     return () => obs.disconnect()
   }, [])
+  useEffect(() => { if (editing) dialog.current?.showModal() }, [editing])
 
-  // Jump from the dashboard straight to a category on the Tasks page.
-  function openCategory(c: CategoryId) {
-    setTaskFocus({ category: c, token: Date.now() })
-    setTab('tasks')
-  }
-
-  // Choosing a tab directly starts a fresh view (no leftover focus target).
-  function switchTab(next: Tab) {
+  function navigate(next: Tab) {
     setTaskFocus(null)
     setTab(next)
+    window.scrollTo(0, 0)
   }
 
-  const couple = data.settings.coupleNames.trim()
-
-  const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: 'dashboard', label: t('dashboard'), icon: '🏠' },
-    { id: 'tasks', label: t('tasks'), icon: '✅' },
-    { id: 'payments', label: t('payments'), icon: '💶' },
-    { id: 'guests', label: t('guests'), icon: '👥' },
-    { id: 'seating', label: t('seating'), icon: '🪑' },
-    { id: 'activity', label: t('activity'), icon: '🕑' },
-  ]
-
-  return (
-    <div className="app">
-      <header className="app-header" ref={headerRef}>
-        <div className="app-title">
-          <h1>💍 {t('appTitle')}</h1>
-          <span className="app-sub">
-            {couple ? `${couple} · ` : ''}
-            {t('giftNote')}
-          </span>
-        </div>
-        <div className="header-right">
-          <LangSwitch />
-          <button
-            className="name-chip"
-            onClick={() => dispatch({ type: 'setName', name: null })}
-            title={t('setYourName')}
-          >
-            {userName ?? '👤 ?'}
-          </button>
-        </div>
-      </header>
-
-      {!userName ? <NameGate /> : <main className="content">{renderTab(tab)}</main>}
-
-      <nav className="tabbar">
-        {tabs.map((tb) => (
-          <button
-            key={tb.id}
-            className={`tab ${tab === tb.id ? 'active' : ''}`}
-            onClick={() => switchTab(tb.id)}
-            aria-label={tb.label}
-          >
-            <span className="tab-icon">{tb.icon}</span>
-            <span className="tab-label">{tb.label}</span>
-          </button>
-        ))}
-      </nav>
-    </div>
-  )
-
-  function renderTab(tb: Tab) {
-    switch (tb) {
-      case 'dashboard':
-        return <Dashboard onOpenCategory={openCategory} />
-      case 'tasks':
-        return <Tasks focus={taskFocus} />
-      case 'payments':
-        return <Payments />
-      case 'guests':
-        return <Guests />
-      case 'seating':
-        return <Seating />
-      case 'activity':
-        return <Activity />
-    }
-  }
-}
-
-function NameGate() {
-  const { t, dispatch } = useStore()
-  const [name, setName] = useState('')
-  const [settings, onSettings] = useSettingsForm(t)
-
-  function submit() {
-    if (!name.trim()) return
-    dispatch({ type: 'setName', name: name.trim() })
-    onSettings()
-  }
-
-  return (
-    <div className="content name-gate">
-      <div className="gate-card">
-        <div className="gate-emoji">💗</div>
-        <h2>{t('setYourName')}</h2>
-        <p className="gate-hint">{t('nameHint')}</p>
-        <input
-          className="gate-input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t('namePlaceholder')}
-          maxLength={30}
-          autoFocus
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') submit()
-          }}
-        />
-        {settings}
-        <button
-          className="btn primary gate-btn"
-          disabled={!name.trim()}
-          onClick={submit}
-        >
-          {t('start')}
+  return <div className={userName ? 'app' : 'app welcome'}>
+    <header className="app-header" ref={header}>
+      <h1 className="wordmark"><CalendarHeart aria-hidden /> WishList</h1>
+      <div className="header-right">
+        <button className="lang-switch" aria-label={lang === 'de' ? 'English' : 'Deutsch'}
+          onClick={() => dispatch({ type: 'setLang', lang: lang === 'de' ? 'en' : 'de' })}>
+          {lang === 'de' ? 'EN' : 'DE'}
         </button>
+        {userName && <button className="profile" aria-label={t('settings')} onClick={() => setEditing(true)}>
+          <span>{userName}</span><Settings size={18} />
+        </button>}
       </div>
+    </header>
+    {!userName ? <main className="welcome-panel">
+      <section className="scene intro">
+        <div className="eyebrow">{lang === 'de' ? 'Hochzeitsplaner' : 'Wedding planner'}</div>
+        <h2>{lang === 'de' ? 'Euer Tag, euer Plan.' : 'Your day, your way.'}</h2>
+        <p>{lang === 'de' ? 'Von der ersten Gästeliste bis zum letzten Platz am Tisch.' : 'From your first guest list to the last seat at the table.'}</p>
+      </section>
+      <PlanForm />
+    </main> : <>
+      <nav className="tabbar">
+        {(Object.keys(icons) as Tab[]).map(id => {
+          const Icon = icons[id]
+          return <button key={id} className={tab === id ? 'tab active' : 'tab'}
+            aria-current={tab === id ? 'page' : undefined} onClick={() => navigate(id)}>
+            <Icon size={20} aria-hidden />{t(id)}
+          </button>
+        })}
+      </nav>
+      <main className="content">
+        {tab === 'dashboard' && <Dashboard navigate={navigate} edit={() => setEditing(true)}
+          onOpenCategory={category => {
+            navigate('tasks')
+            setTaskFocus({ category, token: Date.now() })
+          }} />}
+        {tab === 'tasks' && <Tasks focus={taskFocus} />}
+        {tab === 'payments' && <Payments />}
+        {tab === 'guests' && <Guests />}
+        {tab === 'seating' && <Seating />}
+        {tab === 'activity' && <Activity />}
+      </main>
+      {editing && <dialog ref={dialog} aria-label={t('settings')} onCancel={() => setEditing(false)}>
+        <button className="dismiss" aria-label={t('cancel')} onClick={() => setEditing(false)}><X /></button>
+        <PlanForm close={() => setEditing(false)} />
+        <BackupControls />
+      </dialog>}
+    </>}
+  </div>
+}
+
+function PlanForm({ close }: { close?: () => void }) {
+  const { data, userName, t, lang, dispatch } = useStore()
+  const de = lang === 'de'
+  const s = data.settings
+  const [name, setName] = useState(userName ?? '')
+  const [currency, setCurrency] = useState(s.currency)
+  const locked = data.payments.length > 0 || s.totalBudget != null
+
+  return <form className="setup" onSubmit={event => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const field = (key: string) => String(form.get(key) ?? '').trim()
+    const user = name.trim()
+    if (!user) return
+    const weddingDate = field('date') || undefined
+    dispatch({ type: 'setName', name: user })
+    dispatch({ type: 'updateSettings', user, settings: {
+      coupleNames: field('couple'), weddingDate, currency, venue: field('venue') || undefined,
+      totalBudget: field('budget') ? Number(field('budget')) : undefined,
+    } })
+    if (form.has('starter')) {
+      for (const task of starterTasks(lang, user, weddingDate)) dispatch({ type: 'addTask', task, user })
+    }
+    close?.()
+  }}>
+    <h2>{close ? t('settings') : de ? 'Startet eure Planung' : 'Start planning'}</h2>
+    {!close && <p>{de ? 'Nur dein Name ist erforderlich. Der Plan bleibt in diesem Browser.' : 'Only your name is required. Your plan stays in this browser.'}</p>}
+    <label className="field"><span>{t('setYourName')}</span>
+      <input required value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder={t('namePlaceholder')} />
+    </label>
+    <label className="field"><span>{t('coupleNames')}</span>
+      <input name="couple" defaultValue={s.coupleNames} maxLength={60} placeholder="Alex & Sam" />
+    </label>
+    <div className="field-row">
+      <label className="field"><span>{de ? 'Hochzeitsdatum' : 'Wedding date'}</span>
+        <input type="date" name="date" min="0001-01-01" max="9999-12-31" defaultValue={s.weddingDate} />
+      </label>
+      <label className="field"><span>{t('venue')}</span>
+        <input name="venue" defaultValue={s.venue} maxLength={100} placeholder={t('venuePlaceholder')} />
+      </label>
     </div>
-  )
-}
-
-// Couple names + date + venue, captured once at first launch (and re-openable later)
-function useSettingsForm(t: Translation): [ReactNode, () => void] {
-  const { data, dispatch } = useStore()
-  const [open, setOpen] = useState(!data.settings.coupleNames)
-  const [couple, setCouple] = useState(data.settings.coupleNames)
-  const [date, setDate] = useState(data.settings.weddingDate ?? '')
-  const [venue, setVenue] = useState(data.settings.venue ?? '')
-  const [budget, setBudget] = useState(data.settings.totalBudget != null ? String(data.settings.totalBudget) : '')
-
-  const save = () => {
-    dispatch({
-      type: 'updateSettings',
-      user: 'System',
-      settings: {
-        coupleNames: couple,
-        weddingDate: date || undefined,
-        venue: venue || undefined,
-        totalBudget: budget ? Number(budget) : undefined,
-      },
-    })
-    setOpen(false)
-  }
-
-  const node = open ? (
-    <div className="gate-settings">
-      <div className="gate-settings-label">{t('settings')}</div>
-      <input
-        placeholder={t('coupleNamesPlaceholder')}
-        value={couple}
-        onChange={(e) => setCouple(e.target.value)}
-        maxLength={40}
-      />
-      <div className="gate-settings-row">
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <input
-          placeholder={t('venuePlaceholder')}
-          value={venue}
-          onChange={(e) => setVenue(e.target.value)}
-          maxLength={60}
-        />
-      </div>
-      <input
-        type="number"
-        min="0"
-        placeholder={`${t('totalBudget')} (€)`}
-        value={budget}
-        onChange={(e) => setBudget(e.target.value)}
-      />
-      <button className="btn sm" onClick={save}>
-        {t('save')}
-      </button>
+    <div className="field-row">
+      <label className="field"><span>{t('totalBudget')}</span>
+        <input type="number" name="budget" defaultValue={s.totalBudget} step="0.01" min="0" max="999999999999" placeholder="0.00" />
+      </label>
+      <label className="field"><span>{t('currency')}</span>
+        <select disabled={locked} value={currency} onChange={e => setCurrency(e.target.value)}>
+          {!Object.keys(currencies).includes(currency) && <option>{currency}</option>}
+          {Object.entries(currencies).map(([symbol, code]) => <option key={code} value={symbol}>{code} {symbol === code ? '' : symbol}</option>)}
+        </select>
+      </label>
     </div>
-  ) : null
-
-  return [node, save]
+    {locked && <p>{de ? 'Bei vorhandenem Budget oder Zahlungen ist die Währung festgelegt.' : 'Currency is fixed while a budget or payments exist.'}</p>}
+    {!data.tasks.length && <label className="starter">
+      <input type="checkbox" name="starter" />
+      <span>{de ? 'Checkliste mit 16 Aufgaben hinzufügen' : 'Add a 16-task starter checklist'}
+        <small>{de ? 'Mit Datum werden Fristen einmalig berechnet.' : 'If you set a date, deadlines are calculated once.'}</small>
+      </span>
+    </label>}
+    <button className="btn primary" disabled={!name.trim()}>{close ? t('save') : t('start')} <ArrowRight size={17} /></button>
+  </form>
 }
-
-function LangSwitch() {
-  const { lang, dispatch } = useStore()
-  return (
-    <button
-      className="lang-switch"
-      onClick={() => dispatch({ type: 'setLang', lang: (lang === 'de' ? 'en' : 'de') as Lang })}
-    >
-      {lang === 'de' ? 'DE → EN' : 'EN → DE'}
-    </button>
-  )
-}
-
-export type { Lang }

@@ -1,0 +1,146 @@
+:root {
+  --bg: #faf8f3;
+  --card: #fffefa;
+  --ink: #213e34;
+  --ink-2: #52635b;
+  --ink-3: #626c64;
+  --accent: #2f5b49;
+  --accent-deep: #1d4336;
+  --accent-soft: #dfece3;
+  --pink: #b65842;
+  --pink-deep: #95442e;
+  --pink-soft: #f9e4dc;
+  --ok: #2b6746;
+  --ok-soft: #e0f0e7;
+  --warn: #955800;
+  --warn-soft: #fbe8cd;
+  --danger: #ac3529;
+  --line: #dfdfd5;
+  --grad: linear-gradient(110deg, #275642, #668462);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 6px 20px #39311e08;
+  --shadow-sm: 0 2px 6px #39311e05;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-ui: 'DM Sans Variable', system-ui, sans-serif;
+  --app-header-h: 66px;
+}
+
+.app { max-width:1100px; margin:auto; padding-bottom:105px }
+.app-header { padding:14px 18px; background:var(--bg) }
+.wordmark { font:550 26px var(--font-display); letter-spacing:-1px; margin:0 }
+.wordmark svg { color:var(--pink); width:29px; height:29px; stroke-width:1.6 }
+.wordmark, .profile, .setup .primary, .metrics span, .wedding button, .export-calendar, .seat-link {
+  display:flex; align-items:center; gap:9px
+}
+.profile, .wedding button, .dismiss, .export-calendar, .deadline {
+  background:none; color:inherit; border:0; cursor:pointer; padding:0; font:inherit
+}
+.profile { background:var(--accent-soft); padding:8px 14px; border-radius:30px; font-size:14px; font-weight:650 }
+.profile span {overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:105px}
+.lang-switch { min-height:36px }
+button:focus-visible, .field :focus-visible { outline:3px solid #ca764e; outline-offset:2px }
+.field, .field input, .field select, .overview-lists section, .tl-body { min-width:0 }
+.field input, .field select { width:100%; min-height:44px; font-size:16px; background:var(--card); border-color:#c9ccc0 }
+.field > span { font-size:13px; font-weight:650; letter-spacing:0; color:var(--ink); text-transform:none }
+.view-head, .form-actions {flex-wrap:wrap}
+.view h2.view-title {font-size:32px; font-weight:480}
+.tl-body, .scene, .metrics button, .deadline span {overflow-wrap:anywhere}
+.btn.primary {box-shadow:none}
+.tabbar {z-index:110; padding-inline:4px; gap:0}
+.tab {min-width:0; letter-spacing:0; font-size:clamp(8px,2.4vw,11px); white-space:nowrap}
+.tab svg {stroke-width:1.7}
+
+.welcome {padding-bottom:32px}
+.welcome .app-header {border:0; position:static; padding-block:24px}
+.welcome-panel {display:grid; grid-template-columns:1fr 1fr; margin:12px 18px; border-radius:26px;
+  overflow:hidden; background:var(--card); box-shadow:0 12px 48px #45361f0d; border:1px solid var(--line)}
+.scene {background:#f9e6d3 url('/estate.svg') no-repeat bottom right; background-size:100% auto}
+.intro {padding:clamp(32px,4vw,60px); min-height:620px}
+.eyebrow {color:#893e2d; text-transform:uppercase; font-weight:750; font-size:12px; letter-spacing:.16em}
+.scene h2 {font:450 clamp(42px,5.4vw,68px)/1.04 var(--font-display); margin:18px 0; letter-spacing:-.04em}
+.intro h2 {max-width:7.7em}
+.intro p {font-size:17px; max-width:310px; margin:0}
+.setup {padding:clamp(28px,3.8vw,52px); align-self:center}
+.setup h2, .overview h3 {font:480 32px var(--font-display); margin:0 0 12px; letter-spacing:-.025em}
+.setup p, .backup-controls, .overview p {font-size:14px; color:var(--ink-2); margin:0 0 20px}
+.setup .field {margin-bottom:15px}
+.setup .primary {width:100%; min-height:48px; justify-content:center; font-size:15px; margin-top:10px}
+.setup .primary:disabled {opacity:.68}
+.starter {display:flex; align-items:start; gap:10px; font-weight:650; font-size:14px; margin:8px 0 21px; cursor:pointer}
+.starter input {margin:2px 0; width:18px; height:18px; accent-color:var(--accent)}
+.starter small {display:block; font-size:13px; color:var(--ink-2); font-weight:400}
+dialog {width:min(510px,94vw); border:none; border-radius:20px; padding:28px; color:var(--ink); background:var(--card)}
+dialog::backdrop {background:#15261fc2}
+dialog .setup {padding:0}
+.dismiss {position:absolute; top:24px; right:22px; padding:6px}
+.backup-controls {border-top:1px solid var(--line); margin:20px 0 0}
+body:has(dialog[open]) {overflow:hidden}
+
+.wedding {border-radius:22px; padding:36px 48% 36px 38px; min-height:220px; background-size:51% auto;
+  background-image:linear-gradient(90deg,#f9e6d3 49%,transparent 65%),url('/estate.svg'); background-size:100% 100%,51% auto}
+.wedding h2 {font-size:clamp(34px,4vw,54px); margin:10px 0 14px}
+.wedding button {font-size:15px; font-weight:650; padding:5px 0}
+.metrics, .overview-lists {display:grid; gap:16px; grid-template-columns:repeat(3,minmax(0,1fr)); margin:18px 0}
+.metrics button, .seat-link {background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+  padding:21px; text-align:left; font-size:14px; color:var(--ink-2); cursor:pointer; box-shadow:var(--shadow);
+  display:flex; flex-direction:column; align-items:stretch}
+.metrics button:hover, .seat-link:hover {border-color:var(--accent)}
+.metrics span {font-weight:650; color:var(--ink)}
+.metrics svg {width:19px; color:var(--pink)}
+.metrics svg:last-child {margin-left:auto; color:var(--ink-3)}
+.metrics strong {font:480 clamp(23px,2.65vw,34px) var(--font-display); color:var(--ink); margin:10px 0}
+.metrics progress {accent-color:var(--accent); height:10px; width:100%; margin-bottom:8px}
+.seat-link {background:var(--accent-soft); padding:13px 18px; color:var(--ink); flex-direction:row; width:100%; justify-content:space-between}
+.overview-lists {grid-template-columns:1.2fr 1fr; gap:24px; margin-top:26px}
+.overview h3 {font-size:24px}
+.overview p:last-child {margin:0}
+.deadline {width:100%; text-align:left; font-size:14px; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line)}
+.deadline small {text-align:right}
+.deadline:hover, .export-calendar:hover, .wedding button:hover {text-decoration:underline}
+.export-calendar {font-size:14px; font-weight:650; margin-top:16px}
+.deadline + .btn {margin-top:12px}
+
+@media(min-width:900px) {
+  .app:not(.welcome) {display:grid; grid-template-columns:185px minmax(0,1fr); align-items:start}
+  .app-header {grid-column:1/-1}
+  .content {min-width:0; padding:24px 18px}
+  .tabbar {position:sticky; top:var(--app-header-h); flex-direction:column; background:none; padding:24px 6px; border:none; gap:5px; z-index:10}
+  .tab {flex-direction:row; gap:12px; max-width:none; font-size:14px; padding:14px; font-weight:600}
+  .tab:hover {background:var(--accent-soft)}
+  .back-top {right:max(24px,calc(50vw - 510px))}
+}
+@media(max-width:800px) {
+  .welcome-panel {grid-template-columns:1fr; max-width:550px; margin:0 auto}
+  .welcome {padding-inline:14px}
+  .welcome .app-header {padding:15px 3px; max-width:550px; margin:auto}
+  .intro, .wedding {min-height:150px; padding:22px 40% 22px 20px; background-image:linear-gradient(90deg,#f9e6d3 40%,transparent 70%),url('/estate.svg'); background-size:100% 100%,60% auto}
+  .intro h2, .wedding h2 {font-size:34px; margin:8px 0}
+  .intro p {display:none}
+  .setup {padding:22px}
+  .setup h2 {font-size:26px}
+  .metrics button {padding:14px}
+}
+@media(max-width:620px) {
+  .content {padding:14px 12px}
+  .wordmark {font-size:21px; gap:6px}
+  .profile span {max-width:65px}
+  .app-header {padding:12px}
+  .metrics {grid-template-columns:1fr 1fr; gap:10px}
+  .metrics button:nth-child(2) {grid-column:1/-1; grid-row:2}
+  .metrics span {gap:5px; font-size:13px}
+  .metrics button {font-size:13px}
+  .overview-lists {grid-template-columns:1fr; gap:10px}
+  .wedding {padding-right:32%; background-size:100% 100%,52% auto}
+  .wedding button {font-size:13px}
+  .eyebrow {font-size:10px}
+  .setup .field-row {display:grid; grid-template-columns:1.2fr 1fr}
+  .setup .field input, .setup .field select {padding-inline:6px}
+  dialog {padding:18px}
+  .dismiss {top:14px; right:14px}
+}
+@media(max-width:370px) {
+  .setup .field-row {grid-template-columns:1fr}
+  .intro h2 {font-size:28px}
+  .metrics button {padding:10px}
+}

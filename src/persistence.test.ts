@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { buildSeedData, starterTasks } from './seed'
+import { loadPlan, parsePlan, savePlan } from './persistence'
+import { reducer } from './store'
+import type { Guest } from './types'
+
+const guest: Guest = { id: 'a', name: 'Ada', table: 'T1', status: 'confirmed', updatedAt: 0, updatedBy: 'Sam' }
+const task = starterTasks('en', 'Sam')[0]
+const plan = {
+  ...buildSeedData(), tasks: [task], guests: [guest],
+  seatingTables: [{ id: 't', name: 'T1', capacity: 8, guestIds: ['a'], updatedAt: 0, updatedBy: 'Sam' }],
+}
+const state = { data: plan, lang: 'en' as const, userName: 'Sam' }
+
+describe('Planner storage', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('round trips the whole plan and respects intentionally removed tables', () => {
+    expect(parsePlan(JSON.stringify(plan))).toEqual(plan)
+    expect(parsePlan(JSON.stringify({ ...plan, seatingTables: [] })).seatingTables).toEqual([])
+  })
+
+  it('upgrades old task flags and table tags, counting companions', () => {
+    const data = parsePlan(JSON.stringify({
+      tasks: [{ ...task, status: undefined, done: true }], activity: [], payments: [],
+      guests: [{ ...guest, plusOne: 9 }],
+    }))
+    expect(data.tasks[0].status).toBe('done')
+    expect(data.seatingTables?.[0]).toMatchObject({ name: 'T1', capacity: 10, guestIds: ['a'] })
+  })
+
+  it('removes duplicate, missing and declined assignments', () => {
+    const data = parsePlan(JSON.stringify({
+      ...plan, guests: [guest, { ...guest, id: 'b', status: 'declined' }],
+      seatingTables: [{ ...plan.seatingTables[0], guestIds: ['a', 'b', 'c', 'a'] }],
+    }))
+    expect(data.seatingTables?.[0].guestIds).toEqual(['a'])
+  })
+
+  it.each([
+    { tasks: undefined }, { guests: [guest, guest] }, { tasks: [{ ...task, status: 'other' }] },
+    { guests: [{ ...guest, plusOne: -1 }] }, { settings: { ...plan.settings, weddingDate: '2027-02-29' } },
+    { payments: [{ id: 'p', name: 'Cake', status: 'open', currency: '€', amount: '100' }] },
+  ])('rejects malformed or incomplete backups %#', fields => {
+    expect(() => parsePlan(JSON.stringify({ ...plan, ...fields }))).toThrow()
+  })
+
+  it('preserves unreadable originals and rejects stale writes from another tab', () => {
+    const setItem = vi.fn()
+    vi.stubGlobal('localStorage', { getItem: () => '{broken', setItem })
+    expect(loadPlan()).toMatchObject({ raw: '{broken', issue: 'corrupt' })
+    expect(savePlan(null, JSON.stringify(plan))).toBe('conflict')
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
+  it('reports blocked storage and exhausted quota', () => {
+    vi.stubGlobal('localStorage', undefined)
+    expect(loadPlan().issue).toBe('unavailable')
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem() { throw Error('QuotaExceededError') } })
+    expect(savePlan(null, JSON.stringify(plan))).toBe('unavailable')
+  })
+
+  it('unseats a declined guest immediately', () => {
+    const next = reducer(state, { type: 'updateGuest', guest: { ...guest, status: 'declined' }, user: 'Sam' })
+    expect(next.data.seatingTables?.[0].guestIds).toEqual([])
+  })
+
+  it('tracks completion from the edit form, then clears it when reopened', () => {
+    const done = reducer(state, { type: 'updateTask', user: 'Sam', task: { ...task, status: 'done' } })
+    expect(done.data.tasks[0].completedBy).toBe('Sam')
+    expect(done.data.tasks[0].completedAt).toBeGreaterThan(0)
+    const open = reducer(done, { type: 'updateTask', user: 'Sam', task })
+    expect(open.data.tasks[0].completedAt).toBeUndefined()
+    expect(open.data.tasks[0].completedBy).toBeUndefined()
+  })
+})
