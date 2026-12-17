@@ -2,7 +2,10 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { StoreProvider } from './store'
 import App from './App'
+import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/fraunces'
 import './styles.css'
+import './layout.css'
 
 // Register service worker for PWA install + offline cache
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

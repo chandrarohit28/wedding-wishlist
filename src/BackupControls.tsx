@@ -1,0 +1,53 @@
+import { useRef, useState } from 'react'
+import { useStore } from './store'
+import { downloadPlan, parsePlan } from './persistence'
+
+export function BackupControls() {
+  const { lang, data, restore } = useStore()
+  const en = lang === 'en'
+  const input = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState('')
+
+  async function importFile(file: File) {
+    setError('')
+    if (file.size > 20 * 1024 * 1024) {
+      setError(en ? 'Select a file under 20 MB.' : 'Datei unter 20 MB auswählen.')
+      return
+    }
+    try {
+      const plan = parsePlan(await file.text())
+      const summary = en
+        ? `${plan.tasks.length} tasks, ${plan.guests.length} guests, ${plan.payments.length} payments`
+        : `${plan.tasks.length} Aufgaben, ${plan.guests.length} Gäste, ${plan.payments.length} Zahlungen`
+      const warning = en
+        ? 'Replace the entire plan on this device and reload? Unsaved edits will be lost.'
+        : 'Gesamten Plan auf diesem Gerät ersetzen und neu laden? Ungespeicherte Änderungen gehen verloren.'
+      if (!window.confirm([plan.settings.coupleNames, summary, warning].filter(Boolean).join('\n'))) return
+      const issue = restore(plan)
+      if (!issue) window.location.reload()
+      else if (issue === 'conflict') setError(en ? 'Plan changed elsewhere. Reload first.' : 'Plan wurde geändert. Zuerst neu laden.')
+      else setError(en ? 'Restore failed. Check available browser storage.' : 'Wiederherstellung fehlgeschlagen. Browserspeicher prüfen.')
+    } catch {
+      setError(en ? 'Invalid backup. Your plan is unchanged.' : 'Ungültige Sicherung. Dein Plan ist unverändert.')
+    }
+  }
+
+  return <section className="backup-controls">
+    <p>{en
+      ? 'Saved in this browser only. Keep backups private. They include guest and payment details.'
+      : 'Nur in diesem Browser gespeichert. Sicherungen enthalten Gäste- und Zahlungsdaten. Bitte vertraulich aufbewahren.'}</p>
+    <button className="btn sm" type="button" onClick={() => downloadPlan(JSON.stringify(data))}>
+      {en ? 'Download backup' : 'Sicherung herunterladen'}
+    </button>{' '}
+    <button className="btn sm" type="button" onClick={() => input.current?.click()}>
+      {en ? 'Restore backup' : 'Wiederherstellen'}
+    </button>
+    <input ref={input} type="file" hidden style={{ display: 'none' }} accept=".json,application/json"
+      onChange={event => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (file) void importFile(file)
+      }} />
+    {error && <p role="alert">{error}</p>}
+  </section>
+}

@@ -1,0 +1,43 @@
+.guest-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guest-actions :is(.status-select, .btn) {
+  min-height: 36px;
+}
+
+.guest-form .field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+
+.guest-form :is(.field, input, select) {
+  min-width: 0;
+}
+
+.guest-info, .guest-form, .seat-chip, .guest-summary {
+  overflow-wrap: anywhere;
+}
+
+.seat-chip {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.seat-picker, .seat-editor-card .form-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 540px) {
+  .guest {
+    flex-wrap: wrap;
+  }
+  .guest-actions {
+    width: 100%;
+  }
+  .guest-actions .status-select {
+    margin-right: auto;
+  }
+}

@@ -1,4 +1,5 @@
 export type CategoryId =
+  | `custom:${string}`
   | 'organisieren'
   | 'kuchen'
   | 'basteln'
@@ -76,7 +77,7 @@ export interface Guest {
 }
 
 export interface Settings {
-  coupleNames: string // e.g. "Rohit & Ke"
+  coupleNames: string
   weddingDate?: string // ISO
   venue?: string
   totalBudget?: number

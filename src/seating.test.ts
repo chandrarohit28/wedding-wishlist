@@ -4,6 +4,8 @@ import {
   assignMap,
   isSeatingComplete,
   moveGuest,
+  occupiedSeats,
+  partySizes,
   nextTableNumber,
   parseGuestNames,
   placeGuests,
@@ -28,6 +30,36 @@ const mk = (id: string, name: string, capacity: number, guestIds: string[] = [])
 })
 
 describe('seating plan logic', () => {
+  it('flags ambiguous pasted names instead of choosing one person silently', () => {
+    const roster = [...guests, { ...guests[0], id: 'another' }]
+    expect(parseGuestNames('Anna', roster)).toEqual({ known: [], unknown: [], ambiguous: ['Anna'] })
+  })
+
+  it('keeps parties together without changing venue capacities when growth is off', () => {
+    const roster = [{ ...guests[0], plusOne: 2 }, { ...guests[1], plusOne: 1 }]
+    const original = [mk('t1', 'T1', 4, ['g1'])]
+    const result = autoArrange(original, roster, 'T', 'x', 1, false)
+    expect(result.tables[0]).toEqual(original[0])
+    expect(result.tables[1].guestIds).toEqual(['g2'])
+    expect(occupiedSeats(result.tables[0], partySizes(roster))).toBe(3)
+    expect(isSeatingComplete(result.tables, roster)).toBe(true)
+    expect(isSeatingComplete([mk('t1', 'T1', 4, ['g1', 'g2'])], roster)).toBe(false)
+  })
+
+  it('imports only unseated parties and accounts for companions outside the pasted list', () => {
+    const roster = [{ ...guests[0], plusOne: 3 }, ...guests.slice(1)]
+    const result = placeGuests([mk('t1', 'T1', 4, ['g1'])], [guests[1], guests[1], guests[2]], 'T', 'x', 1, roster)
+    expect(result.placed).toBe(1)
+    expect(result.tables[1].guestIds).toEqual(['g2'])
+    expect(parseGuestNames('Sam, SAM, sam', []).unknown).toEqual(['Sam'])
+  })
+
+  it('does not drop a guest when selecting the same or a missing table', () => {
+    const tables = [mk('t1', 'T1', 4, ['g1'])]
+    expect(moveGuest(tables, 'g1', 't1', 'x')).toEqual(tables)
+    expect(moveGuest(tables, 'g1', 'missing', 'x')).toEqual(tables)
+  })
+
   it('pastes names and matches them to known guests', () => {
     const { known, unknown } = parseGuestNames('Anna\nBen, Felix (mit Kind)', guests)
     expect(known.map((g) => g.name)).toEqual(['Anna', 'Ben', 'Felix'])

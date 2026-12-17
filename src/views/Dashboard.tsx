@@ -1,155 +1,111 @@
-import { useStore, paymentPaid, paymentRemaining } from '../store'
-import { CATEGORIES } from '../seed'
-import { fmtDate, isOverdue, timeAgo } from '../time'
+import { useEffect, useState } from 'react'
+import { ArrowUpRight, CalendarPlus, CheckSquare, Users, Wallet } from 'lucide-react'
+import { useStore } from '../store'
+import { categoriesFor } from '../seed'
+import { fmtDate, isOverdue } from '../time'
 import Countdown from '../Countdown'
 import { STATUS_PROGRESS, type CategoryId } from '../types'
+import { paymentTotals } from '../planning'
+import { formatMoney } from '../money'
+import { partySize, seatedGuestIds } from '../seating'
+import { deadlines, downloadCalendar } from '../calendar'
+import type { Tab } from '../App'
 
-export default function Dashboard({ onOpenCategory }: { onOpenCategory: (c: CategoryId) => void }) {
-  const { data, t, lang, userName } = useStore()
-  const tasks = data.tasks
-  const done = tasks.filter((x) => x.status === 'done').length
-  const progress = tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0)
-  const pct = tasks.length ? Math.round((progress / tasks.length) * 100) : 0
-
-  const totalDue = data.payments.reduce((s, p) => s + (p.amount || 0), 0)
-  const totalPaid = data.payments.reduce((s, p) => s + paymentPaid(p), 0)
-  const totalRemaining = data.payments.reduce((s, p) => s + paymentRemaining(p), 0)
-  const budget = data.settings.totalBudget
-  const overBudget = budget != null && totalDue > budget
-
-  const confirmedSeats = data.guests
-    .filter((g) => g.status === 'confirmed')
-    .reduce((s, g) => s + 1 + (g.plusOne ?? 0), 0)
-
-  const last = data.activity.find((a) => a.kind !== 'system') ?? data.activity[0]
-
-  const overdue = tasks.filter((x) => x.status !== 'done' && isOverdue(x.dueDate))
-  const upcoming = tasks
-    .filter((x) => x.status !== 'done' && x.dueDate && !isOverdue(x.dueDate))
-    .sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1))
-    .slice(0, 5)
-
-  return (
-    <div className="view">
-      <Countdown />
-
-      <div className="card">
-        <div className="hero-row">
-          <div>
-            <div className="hero-label">{t('progress')}</div>
-            <div className="hero-big">
-              {done} {t('of')} {tasks.length} {t('done')}
-            </div>
-          </div>
-          <div className="ring" style={{ ['--pct' as string]: `${pct}%` }}>
-            <div className="ring-pct">{pct}%</div>
-          </div>
-        </div>
-        <div className="progress-bar">
-          <div className="progress-fill" style={{ width: `${pct}%` }} />
-        </div>
-      </div>
-
-      <div className="row-grid" style={{ marginBottom: 12 }}>
-        <div className="stat">
-          <div className="stat-label">{t('budgetCard')}</div>
-          <div className={`stat-value ${overBudget ? 'negative' : ''}`}>
-            {budget != null ? `${fmtMoney(budget, '€')} – ${fmtMoney(totalDue, '€')}` : fmtMoney(totalDue, '€')}
-          </div>
-          <div className="budget-breakdown">
-            <div className="bd-row paid">
-              <span className="bd-label">{t('advancePaid')}</span>
-              <span className="bd-value">{fmtMoney(totalPaid, '€')}</span>
-            </div>
-            <div className="bd-row remaining">
-              <span className="bd-label">{t('remaining')}</span>
-              <span className="bd-value">{fmtMoney(totalRemaining, '€')}</span>
-            </div>
-          </div>
-        </div>
-        <div className="stat">
-          <div className="stat-label">{t('guests')}</div>
-          <div className="stat-value">{confirmedSeats}</div>
-          <div className="stat-sub">{t('confirmedSeats')}</div>
-        </div>
-      </div>
-
-      {overdue.length > 0 && (
-        <>
-          <h3 className="section-title">⚠️ {t('overdueTasks')}</h3>
-          <div className="card list">
-            {overdue.slice(0, 4).map((x) => (
-              <div className="list-item" key={x.id}>
-                <span className="dot overdue" />
-                <span className="list-title">{x.title}</span>
-                <span className="list-meta overdue-text">
-                  {t('overdue')} · {fmtDate(x.dueDate, lang)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      <h3 className="section-title">{t('tasks')}</h3>
-      <div className="cat-list">
-        {CATEGORIES.map((c) => {
-          const cs = tasks.filter((x) => x.category === c.id)
-          if (cs.length === 0) return null
-          const cd = cs.filter((x) => x.status === 'done').length
-          const catPct = Math.round((cs.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) / cs.length) * 100)
-          return (
-            <button
-              className="cat-row"
-              key={c.id}
-              style={{ ['--sec' as string]: c.color }}
-              onClick={() => onOpenCategory(c.id)}
-            >
-              <span className="cat-icon">{c.icon}</span>
-              <span className="cat-name">{lang === 'de' ? c.de : c.en}</span>
-              <span className="cat-count">
-                {cd}/{cs.length}
-              </span>
-              <div className="cat-bar">
-                <div
-                  className="cat-bar-fill"
-                  style={{ width: `${catPct}%`, background: c.color }}
-                />
-              </div>
-              <span className="cat-jump">›</span>
-            </button>
-          )
-        })}
-      </div>
-
-      {upcoming.length > 0 && (
-        <>
-          <h3 className="section-title">⏰ {t('upcomingDeadlines')}</h3>
-          <div className="card list">
-            {upcoming.map((x) => (
-              <div className="list-item" key={x.id}>
-                <span className="dot" />
-                <span className="list-title">{x.title}</span>
-                <span className="list-meta">{fmtDate(x.dueDate, lang)}</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {last && last.kind !== 'system' && (
-        <div className="card last-change">
-          <span className="lc-label">{t('lastChange')}</span>
-          <span className="lc-msg">{last.message}</span>
-          <span className="lc-meta">
-            {last.user === userName ? t('you') : last.user} · {timeAgo(last.ts, lang)}
-          </span>
-        </div>
-      )}
-    </div>
-  )
+interface Props {
+  onOpenCategory: (c: CategoryId) => void
+  navigate: (tab: Tab) => void
+  edit: () => void
 }
 
-function fmtMoney(n: number, cur: string): string {
-  return `${cur} ${n.toLocaleString('de-DE', { maximumFractionDigits: 0 })}`
+export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
+  const { data, t, lang } = useStore()
+  const [expanded, setExpanded] = useState(false)
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => refresh(n => n + 1), 60000)
+    return () => clearInterval(id)
+  }, [])
+  const de = lang === 'de'
+  const { tasks, settings, guests } = data
+  const done = tasks.filter(x => x.status === 'done').length
+  const pct = tasks.length ? Math.round(tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) * 100 / tasks.length) : 0
+  const { total, remaining, unknown } = paymentTotals(data.payments)
+  const money = (n: number) => formatMoney(n, settings.currency, lang)
+  const budget = settings.totalBudget
+  const confirmed = guests.filter(g => g.status === 'confirmed')
+  const seats = confirmed.reduce((n, g) => n + partySize(g), 0)
+  const seated = new Set(seatedGuestIds(data.seatingTables ?? []))
+  const unseated = confirmed.filter(g => !seated.has(g.id)).reduce((n, g) => n + partySize(g), 0)
+  const pending = guests.filter(g => g.status === 'pending' || g.status === 'invited').reduce((n, g) => n + partySize(g), 0)
+  const agenda = deadlines(data)
+
+  return <div className="view overview">
+    <Countdown edit={edit} />
+    <div className="metrics">
+      <button onClick={() => navigate('tasks')}>
+        <span><CheckSquare />{t('progress')}<ArrowUpRight /></span>
+        <strong>{pct}%</strong>
+        <progress value={pct} max={100} aria-label={t('progress')} />
+        {done} {t('of')} {tasks.length} {t('done')}
+      </button>
+      <button onClick={() => navigate('payments')}>
+        <span><Wallet />{de ? 'Geplante Kosten' : 'Planned costs'}<ArrowUpRight /></span>
+        <strong>{money(total)}</strong>
+        {budget != null && <div className={total > budget ? 'overdue-text' : ''}>
+          {money(Math.abs(budget - total))} {total > budget ? (de ? 'über Budget' : 'over budget') : (de ? 'im Budget übrig' : 'left in budget')}
+        </div>}
+        {money(remaining)} {t('open')}
+        {!!unknown && <div>{unknown} {de ? 'ohne Preis' : 'unpriced'}</div>}
+      </button>
+      <button onClick={() => navigate('guests')}>
+        <span><Users />{t('guests')}<ArrowUpRight /></span>
+        <strong>{seats}</strong>{t('confirmedSeats')}
+        <div>{pending} {de ? 'Antworten offen' : 'awaiting RSVP'}</div>
+      </button>
+    </div>
+    {!!unseated && <button className="seat-link" onClick={() => navigate('seating')}>
+      {unseated} {de ? 'bestätigte Plätze noch zuweisen' : 'confirmed seats to assign'} <ArrowUpRight size={17} />
+    </button>}
+    <div className="overview-lists">
+      <section>
+        <h3>{de ? 'Nächste Fristen' : 'Deadlines'}</h3>
+        <div className="card">
+          {!agenda.length && <p>{de ? 'Hier erscheinen offene Aufgaben und Zahlungen mit Datum.' : 'Add due dates to tasks and payments to see them here.'}</p>}
+          {agenda.slice(0, expanded ? agenda.length : 6).map(e =>
+            <button key={e.id} className="deadline" onClick={() => e.category ? onOpenCategory(e.category) : navigate('payments')}>
+              {e.category ? <CheckSquare size={17} /> : <Wallet size={17} />}
+              <span>{e.title}</span>
+              <small className={isOverdue(e.date) ? 'overdue-text' : ''}>
+                {isOverdue(e.date) && <>{t('overdue')}<br /></>}{fmtDate(e.date, lang)}
+              </small>
+            </button>)}
+          {agenda.length > 6 && <button className="btn sm" onClick={() => setExpanded(!expanded)}>
+            {expanded ? (de ? 'Weniger' : 'Show less') : (de ? 'Alle anzeigen' : 'Show all') + ' (' + agenda.length + ')'}
+          </button>}
+          {(agenda.length > 0 || settings.weddingDate) && <button className="export-calendar" onClick={() => downloadCalendar(data, lang)}>
+            <CalendarPlus size={18} /> {de ? 'Kalender exportieren (.ics)' : 'Export calendar (.ics)'}
+          </button>}
+        </div>
+      </section>
+      <section>
+        <h3>{t('tasks')}</h3>
+        {!tasks.length && <div className="card">
+          <p>{de ? 'Beginnt mit einer Checkliste oder eigenen Aufgaben.' : 'Start with a checklist or add your own tasks.'}</p>
+          <button className="btn sm" onClick={edit}>{t('settings')}</button>{' '}
+          <button className="btn sm primary" onClick={() => navigate('tasks')}>{t('addTask')}</button>
+        </div>}
+        <div className="cat-list">
+          {categoriesFor(tasks).map(c => {
+            const cs = tasks.filter(x => x.category === c.id)
+            if (!cs.length) return null
+            return <button className="cat-row" key={c.id} onClick={() => onOpenCategory(c.id)}>
+              <span className="cat-name">{c[lang]}</span>
+              <span className="cat-count">{cs.filter(x => x.status === 'done').length}/{cs.length}</span>
+              <ArrowUpRight size={17} />
+            </button>
+          })}
+        </div>
+      </section>
+    </div>
+  </div>
 }

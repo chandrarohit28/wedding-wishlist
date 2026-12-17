@@ -1,6 +1,9 @@
+import { uid } from '../seating'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { taskOrder } from '../planning'
+import './planning.css'
 import { useStore } from '../store'
-import { CATEGORIES } from '../seed'
+import { categoriesFor } from '../seed'
 import type { Task, TaskStatus, CategoryId } from '../types'
 import { TASK_STATUSES, STATUS_PROGRESS } from '../types'
 import { fmtDate, isOverdue, timeAgo } from '../time'
@@ -17,23 +20,23 @@ const STATUS_LABEL: Record<TaskStatus, 'stNotStarted' | 'stInProgress' | 'stHalf
   done: 'stDone',
 }
 
-const STATUS_RANK: Record<TaskStatus, number> = {
-  'not-started': 0,
-  'in-progress': 1,
-  'half-done': 2,
-  done: 3,
-}
+type Filter = 'all' | 'open' | 'done' | 'overdue' | 'important' | 'unassigned'
 
 export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const { data, t, lang, dispatch, userName } = useStore()
+  const categories = useMemo(() => categoriesFor(data.tasks), [data.tasks])
   const [cat, setCat] = useState<CategoryId | 'all'>('all')
-  const [filter, setFilter] = useState<'all' | 'open' | 'done'>('all')
+  const [filter, setFilter] = useState<Filter>('all')
   const [onlyMine, setOnlyMine] = useState(false)
   const [query, setQuery] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [showTop, setShowTop] = useState(false)
+
+  useEffect(() => {
+    if (cat !== 'all' && !categories.some(c => c.id === cat)) setCat('all')
+  }, [cat, categories])
 
   // Deep-link from the dashboard: open the matching category tab at the top.
   useEffect(() => {
@@ -45,6 +48,12 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     setEditingId(null)
     window.scrollTo({ top: 0 })
   }, [focus])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(null), 1800)
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
   // Floating back-to-top button.
   useEffect(() => {
@@ -58,9 +67,12 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     if (cat !== 'all' && x.category !== cat) return false
     if (filter === 'open' && x.status === 'done') return false
     if (filter === 'done' && x.status !== 'done') return false
-    if (onlyMine && x.assignee !== userName) return false
+    if (filter === 'overdue' && (x.status === 'done' || !isOverdue(x.dueDate))) return false
+    if (filter === 'important' && !x.important) return false
+    if (filter === 'unassigned' && x.assignee) return false
+    if (onlyMine && x.assignee?.trim().toLowerCase() !== userName?.trim().toLowerCase()) return false
     if (query) {
-      const q = query.toLowerCase()
+      const q = query.trim().toLowerCase()
       if (
         !x.title.toLowerCase().includes(q) &&
         !(x.assignee || '').toLowerCase().includes(q) &&
@@ -75,13 +87,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     () =>
       data.tasks
         .filter(matches)
-        .sort((a, b) => {
-          if (a.status !== b.status) return STATUS_RANK[a.status] - STATUS_RANK[b.status]
-          if (a.dueDate && b.dueDate) return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0
-          if (a.dueDate) return -1
-          if (b.dueDate) return 1
-          return 0
-        }),
+        .sort(taskOrder),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data.tasks, cat, filter, onlyMine, query, userName],
   )
@@ -97,7 +103,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
       } else {
         setToast(`✓ ${task.title}`)
       }
-      window.setTimeout(() => setToast(null), 1800)
+
     }
   }
 
@@ -105,7 +111,17 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const total = data.tasks.length
   const doneCount = data.tasks.filter((x) => x.status === 'done').length
   const pct = total ? Math.round((data.tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) / total) * 100) : 0
-  const myOpen = data.tasks.filter((x) => x.status !== 'done' && x.assignee === userName).length
+  const names = new Set([userName, ...data.tasks.map(task => task.assignee)])
+  const filters: Record<Filter, string> = {
+    all: t('all'), open: t('open'), overdue: t('overdueTasks'), important: t('important'),
+    unassigned: t('unassigned'), done: t('done'),
+  }
+  function reset() {
+    setCat('all')
+    setQuery('')
+    setFilter('all')
+    setOnlyMine(false)
+  }
   const showCatCol = cat === 'all'
 
   return (
@@ -117,33 +133,26 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </button>
       </div>
 
-      <p className="view-sub task-tip">💡 {t('taskTip')}</p>
+      <datalist id="task-assignees">
+        {Array.from(names).map(name => name && <option key={name} value={name} />)}
+      </datalist>
 
       <div className="filter-bar">
         <input
           className="search"
-          placeholder={`🔍 ${t('search')}`}
+          type="search"
+          aria-label={t('search')}
+          placeholder={t('search')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <div className="chips">
-          <Chip active={filter === 'all' && !onlyMine} onClick={() => { setFilter('all'); setOnlyMine(false) }}>
-            {t('all')}
-          </Chip>
-          <Chip active={filter === 'open' && !onlyMine} onClick={() => { setFilter('open'); setOnlyMine(false) }}>
-            {t('open')}
-          </Chip>
-          <Chip active={filter === 'done' && !onlyMine} onClick={() => { setFilter('done'); setOnlyMine(false) }}>
-            {t('done')}
-          </Chip>
-          <Chip
-            className="mine-chip"
-            active={onlyMine}
-            onClick={() => { setOnlyMine(!onlyMine); setFilter('all') }}
-          >
-            💗 {t('mine')}
-            {myOpen > 0 ? ` (${myOpen})` : ''}
-          </Chip>
+          {(Object.keys(filters) as Filter[]).map(key => (
+            <Chip key={key} active={filter === key} onClick={() => setFilter(key)}>{filters[key]}</Chip>
+          ))}
+          {userName && <Chip className="mine-chip" active={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>
+            {t('mine')}
+          </Chip>}
         </div>
       </div>
 
@@ -159,7 +168,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           <span className="ct-name">{t('all')}</span>
           <span className="ct-count">{doneCount}/{total}</span>
         </button>
-        {CATEGORIES.map((c) => {
+        {categories.map((c) => {
           const cs = data.tasks.filter((x) => x.category === c.id)
           const cd = cs.filter((x) => x.status === 'done').length
           return (
@@ -195,14 +204,23 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
 
       {showForm && (
         <TaskForm
-          onDone={() => setShowForm(false)}
+          onDone={saved => {
+            setShowForm(false)
+            if (saved) {
+              reset()
+              setCat(saved.category)
+              setToast('✓ ' + saved.title)
+            }
+          }}
           defaultCategory={cat === 'all' ? undefined : cat}
         />
       )}
 
       {rows.length === 0 ? (
         <div className="card list">
-          <div className="empty">{t('noItems')}</div>
+          <div className="empty">
+            {t('noItems')} {total > 0 && <button type="button" className="btn" onClick={reset}>{t('all')}</button>}
+          </div>
         </div>
       ) : (
         <div className="card task-table-card">
@@ -222,7 +240,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
               <tbody>
                 {rows.map((task) => {
                   const od = task.status !== 'done' && isOverdue(task.dueDate)
-                  const cat = CATEGORIES.find((c) => c.id === task.category)
+                  const cat = categories.find((c) => c.id === task.category)
                   return (
                     <RowPair
                       key={task.id}
@@ -245,7 +263,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </div>
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
 
       <button
         className={`back-top ${showTop ? 'show' : ''}`}
@@ -290,7 +308,10 @@ function RowPair({
     <>
       <tr className={`task-row ${task.status === 'done' ? 'is-done' : ''}`}>
         <td className="cell-status">
-          <StatusPicker status={task.status} onPick={onStatus} />
+          <select className="task-status" aria-label={t('status') + ' · ' + task.title}
+            value={task.status} disabled={editing} onChange={e => onStatus(e.target.value as TaskStatus)}>
+            {TASK_STATUSES.map(s => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
+          </select>
         </td>
         {showCatCol && (
           <td className="cell-cat">
@@ -329,7 +350,7 @@ function RowPair({
           <button
             className="row-btn"
             title={t('edit')}
-            aria-label={t('edit')}
+            aria-label={t('edit') + ' · ' + task.title}
             onClick={editing ? onCloseEdit : onOpenEdit}
           >
             ✏️
@@ -347,45 +368,22 @@ function RowPair({
   )
 }
 
-/* The four little progress circles: tap the one you mean, done gets the ✓. */
-function StatusPicker({ status, onPick }: { status: TaskStatus; onPick: (s: TaskStatus) => void }) {
-  const { t } = useStore()
-  return (
-    <div className="status-cell">
-      <div className="status-picker" role="radiogroup" aria-label={t('status')}>
-        {TASK_STATUSES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={status === s}
-            title={t(STATUS_LABEL[s])}
-            className={`step s-${s} ${status === s ? 'active' : ''}`}
-            onClick={() => onPick(s)}
-          >
-            {s === 'done' && <span className="step-check">✓</span>}
-          </button>
-        ))}
-      </div>
-      <span className={`status-label sl-${status}`}>{t(STATUS_LABEL[status])}</span>
-    </div>
-  )
-}
-
 /* Inline editor – one expanded row under the task it edits. */
 function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const { t, lang, dispatch, userName } = useStore()
   const [title, setTitle] = useState(task.title)
-  const [category, setCategory] = useState<CategoryId>(task.category)
+  const { category, categoryField } = useCategoryField(task.category)
   const [assignee, setAssignee] = useState(task.assignee ?? '')
   const [dueDate, setDueDate] = useState(task.dueDate ?? '')
   const [status, setStatus] = useState<TaskStatus>(task.status)
   const [notes, setNotes] = useState(task.notes ?? '')
   const [important, setImportant] = useState(task.important ?? false)
+  const [version] = useState(task.updatedAt)
+  const stale = version !== task.updatedAt
   const [delConfirm, setDelConfirm] = useState(false)
 
   function save() {
-    if (!title.trim()) return
+    if (!title.trim() || !category || stale) return
     const now = Date.now()
     dispatch({
       type: 'updateTask',
@@ -416,7 +414,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   }
 
   return (
-    <div className="task-editor">
+    <form className="task-editor" onSubmit={e => { e.preventDefault(); save() }}>
       <div className="te-title">
         ✏️ {t('editTask')}
       </div>
@@ -425,25 +423,16 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
         <input value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <div className="field-row">
-        <label className="field">
-          <span>{t('category')}</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value as CategoryId)}>
-            {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.icon} {lang === 'de' ? c.de : c.en}
-              </option>
-            ))}
-          </select>
-        </label>
+        {categoryField}
         <label className="field">
           <span>{t('assignee')}</span>
-          <input value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder={t('unassigned')} />
+          <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder={t('unassigned')} />
         </label>
       </div>
       <div className="field-row">
         <label className="field">
           <span>{t('dueDate')}</span>
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('status')}</span>
@@ -467,34 +456,38 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
       >
         ★ {t('important')}
       </button>
+      {stale && <div role="alert" className="plan-warning">
+        {lang === 'de' ? 'Aufgabe wurde geändert. Bitte erneut öffnen.' : 'Task changed. Reopen to edit the latest version.'}
+      </div>}
       <div className="form-actions te-actions">
-        <button className="btn danger" onClick={del}>
+        <button type="button" className="btn danger" onClick={del} disabled={stale}>
           {delConfirm ? `🗑 ${t('confirmDelete')}` : `🗑 ${t('delete')}`}
         </button>
         <span className="te-spacer" />
-        <button className="btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={onClose}>
           {t('cancel')}
         </button>
-        <button className="btn primary" onClick={save} disabled={!title.trim()}>
+        <button className="btn primary" type="submit" disabled={stale || !title.trim() || !category}>
           {t('save')}
         </button>
       </div>
       {delConfirm && <div className="te-hint">⚠️ {t('reallyDelete')}</div>}
-    </div>
+    </form>
   )
 }
 
-function TaskForm({ onDone, defaultCategory }: { onDone: () => void; defaultCategory?: CategoryId }) {
-  const { t, lang, dispatch, userName } = useStore()
+function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
+  const { t, dispatch, userName } = useStore()
   const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<CategoryId>(defaultCategory ?? 'sonstiges')
+  const { category, categoryField } = useCategoryField(defaultCategory ?? 'sonstiges')
   const [assignee, setAssignee] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [notes, setNotes] = useState('')
+  const [important, setImportant] = useState(false)
 
   function save() {
-    if (!title.trim()) return
-    const id = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    if (!title.trim() || !category) return
+    const id = uid('task')
     dispatch({
       type: 'addTask',
       user: userName ?? '?',
@@ -506,15 +499,16 @@ function TaskForm({ onDone, defaultCategory }: { onDone: () => void; defaultCate
         dueDate: dueDate || undefined,
         notes: notes.trim() || undefined,
         status: 'not-started',
+        important,
         updatedAt: Date.now(),
         updatedBy: userName ?? '?',
       },
     })
-    onDone()
+    onDone({ category, title: title.trim() })
   }
 
   return (
-    <div className="card form">
+    <form className="card form" onSubmit={e => { e.preventDefault(); save() }}>
       <h3 className="form-title">+ {t('addTask')}</h3>
       <label className="field">
         <span>{t('title')}</span>
@@ -522,52 +516,38 @@ function TaskForm({ onDone, defaultCategory }: { onDone: () => void; defaultCate
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           autoFocus
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') save()
-          }}
         />
       </label>
       <div className="field-row">
-        <label className="field">
-          <span>{t('category')}</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value as CategoryId)}>
-            {CATEGORIES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.icon} {lang === 'de' ? c.de : c.en}
-              </option>
-            ))}
-          </select>
-        </label>
+        {categoryField}
         <label className="field">
           <span>{t('assignee')}</span>
-          <input value={assignee} onChange={(e) => setAssignee(e.target.value)} />
+          <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} />
         </label>
       </div>
       <div className="field-row">
         <label className="field">
           <span>{t('dueDate')}</span>
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </label>
         <label className="field">
           <span>{t('notes')}</span>
           <input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') save()
-            }}
           />
         </label>
       </div>
+      <label><input type="checkbox" checked={important} onChange={e => setImportant(e.target.checked)} /> {t('important')}</label>
       <div className="form-actions">
-        <button className="btn" onClick={onDone}>
+        <button type="button" className="btn" onClick={() => onDone()}>
           {t('cancel')}
         </button>
-        <button className="btn primary" onClick={save} disabled={!title.trim()}>
+        <button className="btn primary" type="submit" disabled={!title.trim() || !category}>
           {t('add')}
         </button>
       </div>
-    </div>
+    </form>
   )
 }
 
@@ -583,8 +563,32 @@ function Chip({
   className?: string
 }) {
   return (
-    <button className={`chip ${className ?? ''} ${active ? 'active' : ''}`} onClick={onClick}>
+    <button aria-pressed={active} className={`chip ${className ?? ''} ${active ? 'active' : ''}`} onClick={onClick}>
       {children}
     </button>
   )
+}
+
+function useCategoryField(initial: CategoryId) {
+  const { data, lang, t } = useStore()
+  const categories = categoriesFor(data.tasks)
+  const [choice, setChoice] = useState<CategoryId | 'new'>(initial)
+  const [name, setName] = useState('')
+  const clean = name.trim()
+  const match = categories.find(c => c[lang].toLowerCase() === clean.toLowerCase())
+  const category: CategoryId | undefined = choice !== 'new' ? choice
+    : clean ? match?.id ?? `custom:${clean}` : undefined
+  const label = lang === 'de' ? 'Neue Kategorie' : 'New category'
+  const categoryField = <div className="field">
+    <label className="field">
+      <span>{t('category')}</span>
+      <select value={choice} onChange={e => setChoice(e.target.value as typeof choice)}>
+        {categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c[lang]}</option>)}
+        <option value="new">+ {label}</option>
+      </select>
+    </label>
+    {choice === 'new' && <input required maxLength={40} aria-label={label} placeholder={label}
+      value={name} onChange={e => setName(e.target.value)} />}
+  </div>
+  return { category, categoryField }
 }
