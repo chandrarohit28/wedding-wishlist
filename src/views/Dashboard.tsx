@@ -2,13 +2,14 @@ import { useStore, paymentPaid, paymentRemaining } from '../store'
 import { CATEGORIES } from '../seed'
 import { fmtDate, isOverdue, timeAgo } from '../time'
 import Countdown from '../Countdown'
-import type { CategoryId } from '../types'
+import { STATUS_PROGRESS, type CategoryId } from '../types'
 
 export default function Dashboard({ onOpenCategory }: { onOpenCategory: (c: CategoryId) => void }) {
   const { data, t, lang, userName } = useStore()
   const tasks = data.tasks
-  const done = tasks.filter((x) => x.done).length
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0
+  const done = tasks.filter((x) => x.status === 'done').length
+  const progress = tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0)
+  const pct = tasks.length ? Math.round((progress / tasks.length) * 100) : 0
 
   const totalDue = data.payments.reduce((s, p) => s + (p.amount || 0), 0)
   const totalPaid = data.payments.reduce((s, p) => s + paymentPaid(p), 0)
@@ -22,9 +23,9 @@ export default function Dashboard({ onOpenCategory }: { onOpenCategory: (c: Cate
 
   const last = data.activity.find((a) => a.kind !== 'system') ?? data.activity[0]
 
-  const overdue = tasks.filter((x) => !x.done && isOverdue(x.dueDate))
+  const overdue = tasks.filter((x) => x.status !== 'done' && isOverdue(x.dueDate))
   const upcoming = tasks
-    .filter((x) => !x.done && x.dueDate && !isOverdue(x.dueDate))
+    .filter((x) => x.status !== 'done' && x.dueDate && !isOverdue(x.dueDate))
     .sort((a, b) => (a.dueDate! < b.dueDate! ? -1 : 1))
     .slice(0, 5)
 
@@ -94,8 +95,9 @@ export default function Dashboard({ onOpenCategory }: { onOpenCategory: (c: Cate
       <div className="cat-list">
         {CATEGORIES.map((c) => {
           const cs = tasks.filter((x) => x.category === c.id)
-          const cd = cs.filter((x) => x.done).length
           if (cs.length === 0) return null
+          const cd = cs.filter((x) => x.status === 'done').length
+          const catPct = Math.round((cs.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) / cs.length) * 100)
           return (
             <button
               className="cat-row"
@@ -111,7 +113,7 @@ export default function Dashboard({ onOpenCategory }: { onOpenCategory: (c: Cate
               <div className="cat-bar">
                 <div
                   className="cat-bar-fill"
-                  style={{ width: `${cs.length ? (cd / cs.length) * 100 : 0}%`, background: c.color }}
+                  style={{ width: `${catPct}%`, background: c.color }}
                 />
               </div>
               <span className="cat-jump">›</span>
