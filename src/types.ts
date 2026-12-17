@@ -17,11 +17,24 @@ export interface Category {
   icon: string
 }
 
+/** How far along a task is. Half-done counts as half progress everywhere. */
+export type TaskStatus = 'not-started' | 'in-progress' | 'half-done' | 'done'
+
+export const TASK_STATUSES: TaskStatus[] = ['not-started', 'in-progress', 'half-done', 'done']
+
+/** Fraction of a task that counts toward overall progress. */
+export const STATUS_PROGRESS: Record<TaskStatus, number> = {
+  'not-started': 0,
+  'in-progress': 0.25,
+  'half-done': 0.5,
+  done: 1,
+}
+
 export interface Task {
   id: string
   title: string
   notes?: string
-  done: boolean
+  status: TaskStatus
   category: CategoryId
   assignee?: string
   dueDate?: string // ISO yyyy-mm-dd

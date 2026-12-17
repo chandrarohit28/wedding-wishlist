@@ -17,6 +17,7 @@ import type {
   SeatingTable,
   Settings,
   Task,
+  TaskStatus,
 } from './types'
 import { buildSeedData } from './seed'
 import type { Lang, T } from './i18n'
@@ -32,7 +33,7 @@ type State = {
 }
 
 type Action =
-  | { type: 'toggleTask'; id: string; user: string }
+  | { type: 'setTaskStatus'; id: string; status: TaskStatus; user: string }
   | { type: 'addTask'; task: Task; user: string }
   | { type: 'updateTask'; task: Task; user: string }
   | { type: 'deleteTask'; id: string; user: string }
@@ -61,18 +62,25 @@ function log(data: AppData, user: string, message: string, kind: ActivityKind): 
 function reducer(state: State, action: Action): State {
   const user = state.userName || 'Unbekannt'
   switch (action.type) {
-    case 'toggleTask': {
+    case 'setTaskStatus': {
       const task = state.data.tasks.find((t) => t.id === action.id)
-      if (!task) return state
+      if (!task || task.status === action.status) return state
       const now = Date.now()
-      const updated: Task = task.done
-        ? { ...task, done: false, updatedAt: now, updatedBy: user, completedAt: undefined, completedBy: undefined }
-        : { ...task, done: true, updatedAt: now, updatedBy: user, completedAt: now, completedBy: user }
+      const becameDone = action.status === 'done'
+      const wasDone = task.status === 'done'
+      const updated: Task = {
+        ...task,
+        status: action.status,
+        updatedAt: now,
+        updatedBy: user,
+        completedAt: becameDone ? (wasDone ? task.completedAt : now) : undefined,
+        completedBy: becameDone ? user : undefined,
+      }
       const data = {
         ...state.data,
         tasks: state.data.tasks.map((t) => (t.id === task.id ? updated : t)),
       }
-      const msg = task.done ? '✗ abgehakt' : '✓ erledigt'
+      const msg = becameDone ? '✓ erledigt' : '⇄ Status geändert'
       return { ...state, data: log(data, user, `${msg} „${task.title}“`, 'task') }
     }
     case 'addTask': {
@@ -220,8 +228,17 @@ function migrate(data: AppData): AppData {
     }),
   }))
 
+  // Even older ones used a boolean `done` on tasks — upgrade to the
+  // not-started / in-progress / half-done / done status model.
+  const tasks = (data.tasks ?? []).map((task) => {
+    const t = task as Task & { done?: boolean }
+    if (t.status != null) return t
+    return { ...t, status: (t.done ? 'done' : 'not-started') as Task['status'] }
+  })
+
   return {
     ...data,
+    tasks,
     guests,
     seatingTables: tables,
     settings: data.settings ?? { currency: '€', coupleNames: '' },

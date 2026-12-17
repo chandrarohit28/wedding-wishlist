@@ -15,7 +15,7 @@ export const CATEGORIES: Category[] = [
 const t = (id: string, title: string, extra: Partial<Task> = {}): Task => ({
   id,
   title,
-  done: false,
+  status: 'not-started',
   category: 'sonstiges',
   updatedAt: 0,
   updatedBy: 'Import',
