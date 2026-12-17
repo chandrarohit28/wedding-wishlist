@@ -210,13 +210,16 @@ export function moveGuest(
 }
 
 /**
- * Parse a pasted list of names (one guest per line or comma/semicolon
- * separated). Bracketed asides like "Anna (mit Kind)" are stripped before
- * matching, so known guests are found even with annotations.
+ * Parse a pasted list of names. Splits on line breaks (CRLF / LF), commas,
+ * semicolons, or tabs — so it works with plain text lists, CSV, TSV (Excel
+ * / Google Sheets copy-paste), and Mac or Windows line endings.
+ *
+ * Bracketed asides like "Anna (mit Kind)" are stripped before matching, so
+ * known guests are found even with annotations.
  */
 export function parseGuestNames(text: string, guests: Guest[]): { known: Guest[]; unknown: string[] } {
   const lines = text
-    .split(/\r?\n|;|,/)
+    .split(/\r?\n|\r|[,;]\s*|\t/)
     .map((l) =>
       l
         .replace(/\([^)]*\)/g, '')

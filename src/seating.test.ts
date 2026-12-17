@@ -34,6 +34,24 @@ describe('seating plan logic', () => {
     expect(unknown).toEqual([])
   })
 
+  it('handles tab-separated (TSV / Excel / Google Sheets copy-paste)', () => {
+    const { known, unknown } = parseGuestNames('Anna\tBen\tFelix', guests)
+    expect(known.map((g) => g.name)).toEqual(['Anna', 'Ben', 'Felix'])
+    expect(unknown).toEqual([])
+  })
+
+  it('handles CRLF (Windows) line endings', () => {
+    const { known, unknown } = parseGuestNames('Anna\r\nBen\r\nFelix', guests)
+    expect(known.map((g) => g.name)).toEqual(['Anna', 'Ben', 'Felix'])
+    expect(unknown).toEqual([])
+  })
+
+  it('handles CR (classic Mac) line endings', () => {
+    const { known, unknown } = parseGuestNames('Anna\rBen\rFelix', guests)
+    expect(known.map((g) => g.name)).toEqual(['Anna', 'Ben', 'Felix'])
+    expect(unknown).toEqual([])
+  })
+
   it('flags names that are not known guests', () => {
     const { known, unknown } = parseGuestNames('Anna\nGreta', guests)
     expect(known.map((g) => g.name)).toEqual(['Anna'])
