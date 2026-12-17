@@ -14,11 +14,18 @@ export const CATEGORIES: Category[] = [
 
 export const CATEGORY_IDS = CATEGORIES.map(c => c.id)
 
-export function categoriesFor(tasks: Task[]): Category[] {
-  const custom = new Set(tasks.map(t => t.category).filter(id => id.startsWith('custom:')))
-  return [...CATEGORIES, ...Array.from(custom, id => ({
-    id, en: id.slice(7), de: id.slice(7), icon: '◆', color: '#37614b',
-  }))]
+export function categoriesFor(tasks: Task[], sections?: Category[]): Category[] {
+  const available = new Map((sections ?? CATEGORIES).map(c => [c.id, c]))
+  // Older plans only saved custom names as task category IDs. Preserve those
+  // and recover any missing referenced section without readding empty defaults.
+  for (const { category: id } of tasks) {
+    if (available.has(id)) continue
+    const name = id.startsWith('custom:') ? id.slice(7) : id
+    available.set(id, CATEGORIES.find(c => c.id === id) ?? {
+      id, en: name, de: name, icon: '◆', color: '#37614b',
+    })
+  }
+  return [...available.values()]
 }
 
 export function buildSeedData(): AppData {

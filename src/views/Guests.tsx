@@ -9,13 +9,15 @@ import { timeAgo } from '../time'
 const STATUS_ORDER: GuestStatus[] = ['confirmed', 'pending', 'invited', 'declined']
 
 export default function Guests() {
-  const { data, t, lang, dispatch, userName } = useStore()
+  const { data, t, lang, dispatch, userName, access } = useStore()
+  const editable = access.guests === 'edit'
   const [editing, setEditing] = useState<Guest | 'new' | null>(null)
   const [filter, setFilter] = useState<GuestStatus | 'all'>('all')
   const [query, setQuery] = useState('')
+  if (access.guests === 'none') return null
   const search = query.trim().toLowerCase()
   const assignments = new Map<string, string>()
-  for (const table of data.seatingTables ?? []) {
+  for (const table of access.seating === 'none' ? [] : data.seatingTables ?? []) {
     for (const id of table.guestIds) assignments.set(id, table.name)
   }
   const people = (status?: GuestStatus) => data.guests.reduce((n, g) =>
@@ -40,9 +42,9 @@ export default function Guests() {
     <div className="view">
       <div className="view-head">
         <h2 className="view-title">{t('guests')}</h2>
-        <button className="btn primary" onClick={() => setEditing('new')}>
+        {editable && <button className="btn primary" onClick={() => setEditing('new')}>
           + {t('addGuest')}
-        </button>
+        </button>}
       </div>
 
       <div className="card guest-summary">
@@ -62,7 +64,7 @@ export default function Guests() {
 
       <label className="field">
         <input type="search" aria-label={t('search')} value={query} onChange={e => setQuery(e.target.value)}
-          placeholder={lang === 'de' ? 'Name, Essen, Tisch oder Notizen suchen' : 'Search by name, meal, table or notes'} />
+          placeholder={access.seating === 'none' ? t('search') : lang === 'de' ? 'Name, Essen, Tisch oder Notizen suchen' : 'Search by name, meal, table or notes'} />
       </label>
       <div className="chips">
         <Chip active={filter === 'all'} onClick={() => setFilter('all')}>
@@ -75,7 +77,7 @@ export default function Guests() {
         ))}
       </div>
 
-      {editing && <GuestForm
+      {editable && editing && <GuestForm
         key={editing === 'new' ? 'new' : editing.id}
         original={editing === 'new' ? undefined : editing}
         onDone={saved => {
@@ -109,7 +111,7 @@ export default function Guests() {
                   {g.updatedAt ? ` · ${timeAgo(g.updatedAt, lang)}` : ''}
                 </div>
               </div>
-              <div className="guest-actions">
+              {editable ? <div className="guest-actions">
                 <select
                   aria-label={`${g.name} · ${t('status')}`}
                   className="status-select"
@@ -137,7 +139,7 @@ export default function Guests() {
                 >
                   <Trash2 size={16} aria-hidden />
                 </button>
-              </div>
+              </div> : <span className="status-select">{statusLabel[g.status]}</span>}
             </div>
           )
         })}
@@ -147,7 +149,8 @@ export default function Guests() {
 }
 
 function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boolean) => void }) {
-  const { t, lang, data, dispatch, userName } = useStore()
+  const { t, lang, data, dispatch, userName, access } = useStore()
+  const canSeat = access.seating === 'edit'
   const tables = data.seatingTables ?? []
   const current = original && data.guests.find(g => g.id === original.id)
   const currentTable = original && assignMap(tables).get(original.id)
@@ -175,7 +178,7 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
       plusOne, status, updatedAt: Date.now(), updatedBy: user,
     }
     dispatch({ type: original ? 'updateGuest' : 'addGuest', user, guest })
-    if (status !== 'declined' && target !== (currentTable ?? '')) {
+    if (canSeat && status !== 'declined' && target !== (currentTable ?? '')) {
       dispatch({
         type: 'setSeatingTables', tables: moveGuest(tables, guest.id, target || null, user), user,
         message: guest.name + ' → ' + (tables.find(x => x.id === target)?.name ?? t('unseated')),
@@ -205,7 +208,7 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
         </label>
       </div>
       <div className="field-row">
-        <label className="field">
+        {canSeat && <label className="field">
           <span>{t('table')}</span>
           <select value={target} disabled={status === 'declined'} onChange={e => setTable(e.target.value)}>
             <option value="">{t('unseated')}</option>
@@ -213,13 +216,18 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
               {x.name} · {freeSeats(x, sizes)} {t('freeSeats')}
             </option>)}
           </select>
-        </label>
+        </label>}
         <label className="field">
           <span>{t('meal')}</span>
           <input value={meal} onChange={e => setMeal(e.target.value)} />
         </label>
       </div>
-      {!fits && <small role="alert">{lang === 'de' ? 'Bitte einen anderen Tisch wählen.' : 'Select another table with enough seats.'}</small>}
+      {!fits && !canSeat && <small role="alert">{lang === 'de' ? 'Gruppengröße bitte mit dem Veranstalter abstimmen.' : 'Contact the organizer to change the party size.'}</small>}
+      {access.seating === 'none' && original && status !== 'declined' && plusOne > (original.plusOne ?? 0) &&
+        <small>{lang === 'de'
+          ? 'Falls sich die Änderung nicht speichern lässt, bitte zusätzliche Plätze mit dem Veranstalter abstimmen.'
+          : 'If this change cannot be saved, ask the organizer to check seating capacity.'}</small>}
+      {!fits && canSeat && <small role="alert">{lang === 'de' ? 'Bitte einen anderen Tisch wählen.' : 'Select another table with enough seats.'}</small>}
       <label className="field">
         <span>{t('notes')}</span>
         <input value={notes} onChange={e => setNotes(e.target.value)} />

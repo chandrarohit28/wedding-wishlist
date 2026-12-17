@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarPlus, CheckSquare, Users, Wallet } from 'lucide-react'
 import { useStore } from '../store'
-import { categoriesFor } from '../seed'
 import { fmtDate, isOverdue } from '../time'
 import Countdown from '../Countdown'
-import { STATUS_PROGRESS, type CategoryId } from '../types'
+import type { CategoryId } from '../types'
 import { paymentTotals } from '../planning'
 import { formatMoney } from '../money'
 import { partySize, seatedGuestIds } from '../seating'
@@ -18,7 +17,7 @@ interface Props {
 }
 
 export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
-  const { data, t, lang } = useStore()
+  const { data, t, lang, access } = useStore()
   const [expanded, setExpanded] = useState(false)
   const [, refresh] = useState(0)
   useEffect(() => {
@@ -28,8 +27,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
   const de = lang === 'de'
   const { tasks, settings, guests } = data
   const done = tasks.filter(x => x.status === 'done').length
-  const pct = tasks.length ? Math.round(tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) * 100 / tasks.length) : 0
-  const { total, remaining, unknown } = paymentTotals(data.payments)
+  const { total, remaining } = paymentTotals(data.payments)
   const money = (n: number) => formatMoney(n, settings.currency, lang)
   const budget = settings.totalBudget
   const confirmed = guests.filter(g => g.status === 'confirmed')
@@ -39,73 +37,52 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
   const pending = guests.filter(g => g.status === 'pending' || g.status === 'invited').reduce((n, g) => n + partySize(g), 0)
   const agenda = deadlines(data)
 
+
+  const showCosts = access.payments !== 'none'
   return <div className="view overview">
     <Countdown edit={edit} />
     <div className="metrics">
-      <button onClick={() => navigate('tasks')}>
-        <span><CheckSquare />{t('progress')}<ArrowUpRight /></span>
-        <strong>{pct}%</strong>
-        <progress value={pct} max={100} aria-label={t('progress')} />
-        {done} {t('of')} {tasks.length} {t('done')}
-      </button>
-      <button onClick={() => navigate('payments')}>
-        <span><Wallet />{de ? 'Geplante Kosten' : 'Planned costs'}<ArrowUpRight /></span>
-        <strong>{money(total)}</strong>
-        {budget != null && <div className={total > budget ? 'overdue-text' : ''}>
+      {access.tasks !== 'none' && <button onClick={() => navigate('tasks')}>
+        <span><CheckSquare />{access.tasks.startsWith('assigned-') ? (de ? 'Meine Aufgaben' : 'My tasks') : t('tasks')}<ArrowUpRight /></span>
+        <strong>{done} {t('of')} {tasks.length}</strong>
+        {t('done')}
+      </button>}
+      {access.guests !== 'none' && <button onClick={() => navigate('guests')}>
+        <span><Users />{de ? 'Zusagen' : 'Confirmed'}<ArrowUpRight /></span>
+        <strong>{seats}</strong>
+        {pending} {de ? 'Antworten offen' : 'awaiting RSVP'}
+      </button>}
+      {showCosts ? <button onClick={() => navigate('payments')}>
+        <span><Wallet />{de ? 'Offene Zahlungen' : 'Left to pay'}<ArrowUpRight /></span>
+        <strong>{money(remaining)}</strong>
+        {budget == null ? t('payments') : <div className={total > budget ? 'overdue-text' : ''}>
           {money(Math.abs(budget - total))} {total > budget ? (de ? 'über Budget' : 'over budget') : (de ? 'im Budget übrig' : 'left in budget')}
         </div>}
-        {money(remaining)} {t('open')}
-        {!!unknown && <div>{unknown} {de ? 'ohne Preis' : 'unpriced'}</div>}
-      </button>
-      <button onClick={() => navigate('guests')}>
-        <span><Users />{t('guests')}<ArrowUpRight /></span>
-        <strong>{seats}</strong>{t('confirmedSeats')}
-        <div>{pending} {de ? 'Antworten offen' : 'awaiting RSVP'}</div>
-      </button>
+      </button> : access.budget && budget != null && <div className="card budget-only">{t('totalBudget')}<h3>{money(budget)}</h3></div>}
     </div>
-    {!!unseated && <button className="seat-link" onClick={() => navigate('seating')}>
+    {access.seating !== 'none' && !!unseated && <button className="seat-link" onClick={() => navigate('seating')}>
       {unseated} {de ? 'bestätigte Plätze noch zuweisen' : 'confirmed seats to assign'} <ArrowUpRight size={17} />
     </button>}
-    <div className="overview-lists">
-      <section>
-        <h3>{de ? 'Nächste Fristen' : 'Deadlines'}</h3>
-        <div className="card">
-          {!agenda.length && <p>{de ? 'Hier erscheinen offene Aufgaben und Zahlungen mit Datum.' : 'Add due dates to tasks and payments to see them here.'}</p>}
-          {agenda.slice(0, expanded ? agenda.length : 6).map(e =>
-            <button key={e.id} className="deadline" onClick={() => e.category ? onOpenCategory(e.category) : navigate('payments')}>
-              {e.category ? <CheckSquare size={17} /> : <Wallet size={17} />}
-              <span>{e.title}</span>
-              <small className={isOverdue(e.date) ? 'overdue-text' : ''}>
-                {isOverdue(e.date) && <>{t('overdue')}<br /></>}{fmtDate(e.date, lang)}
-              </small>
-            </button>)}
-          {agenda.length > 6 && <button className="btn sm" onClick={() => setExpanded(!expanded)}>
-            {expanded ? (de ? 'Weniger' : 'Show less') : (de ? 'Alle anzeigen' : 'Show all') + ' (' + agenda.length + ')'}
-          </button>}
-          {(agenda.length > 0 || settings.weddingDate) && <button className="export-calendar" onClick={() => downloadCalendar(data, lang)}>
-            <CalendarPlus size={18} /> {de ? 'Kalender exportieren (.ics)' : 'Export calendar (.ics)'}
-          </button>}
-        </div>
-      </section>
-      <section>
-        <h3>{t('tasks')}</h3>
-        {!tasks.length && <div className="card">
-          <p>{de ? 'Beginnt mit einer Checkliste oder eigenen Aufgaben.' : 'Start with a checklist or add your own tasks.'}</p>
-          <button className="btn sm" onClick={edit}>{t('settings')}</button>{' '}
-          <button className="btn sm primary" onClick={() => navigate('tasks')}>{t('addTask')}</button>
-        </div>}
-        <div className="cat-list">
-          {categoriesFor(tasks).map(c => {
-            const cs = tasks.filter(x => x.category === c.id)
-            if (!cs.length) return null
-            return <button className="cat-row" key={c.id} onClick={() => onOpenCategory(c.id)}>
-              <span className="cat-name">{c[lang]}</span>
-              <span className="cat-count">{cs.filter(x => x.status === 'done').length}/{cs.length}</span>
-              <ArrowUpRight size={17} />
-            </button>
-          })}
-        </div>
-      </section>
-    </div>
+    {agenda.length > 0 ? <section className="agenda card">
+      <h3>{de ? 'Als Nächstes' : 'Up next'}</h3>
+      {agenda.slice(0, expanded ? agenda.length : 3).map(e =>
+        <button key={e.id} className="deadline" onClick={() => e.category ? onOpenCategory(e.category) : navigate('payments')}>
+          {e.category ? <CheckSquare size={17} /> : <Wallet size={17} />}
+          <span>{e.title}</span>
+          <small className={isOverdue(e.date) ? 'overdue-text' : ''}>
+            {isOverdue(e.date) && <>{t('overdue')} · </>}{fmtDate(e.date, lang)}
+          </small>
+        </button>)}
+      {agenda.length > 3 && <button className="btn sm" onClick={() => setExpanded(!expanded)}>
+        {expanded ? (de ? 'Weniger' : 'Show less') : (de ? 'Alle anzeigen' : 'Show all') + ' (' + agenda.length + ')'}
+      </button>}
+    </section> : access.tasks !== 'none' && <div className="card agenda">
+      <h3>{de ? 'Keine offenen Fristen' : 'No pending deadlines'}</h3>
+      {access.tasks === 'edit' ? <button className="btn sm" onClick={() => navigate('tasks')}>{t('tasks')} →</button>
+        : <p>{de ? 'Aufgaben mit Fälligkeit erscheinen hier.' : 'Tasks with a due date will appear here.'}</p>}
+    </div>}
+    {(agenda.length > 0 || settings.weddingDate) && <button className="export-calendar" onClick={() => downloadCalendar(data, lang)}>
+      <CalendarPlus size={18} /> {de ? 'Kalender exportieren (.ics)' : 'Export calendar (.ics)'}
+    </button>}
   </div>
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   autoArrange,
   assignMap,
+  assignTable,
   isSeatingComplete,
   moveGuest,
   occupiedSeats,
@@ -30,6 +31,26 @@ const mk = (id: string, name: string, capacity: number, guestIds: string[] = [])
 })
 
 describe('seating plan logic', () => {
+  it('updates multiple parties together including transfers and unseating', () => {
+    const tables = [mk('a', 'A', 3, ['g1']), mk('b', 'B', 4, ['g2']), mk('c', 'C', 6)]
+    const next = assignTable(tables, guests, 'a', new Set(['g2', 'g4']), 'me', 22)!
+    expect(next[0].guestIds).toEqual(['g2', 'g4'])
+    expect(next[1]).toMatchObject({guestIds: [], updatedAt: 22, updatedBy: 'me'})
+    expect(next[2]).toBe(tables[2])
+    expect(tables[0].guestIds).toEqual(['g1'])
+    expect(assignTable(tables, guests, 'a', new Set(), 'me')![0].guestIds).toEqual([])
+  })
+
+  it('rejects invalid bulk changes including capacity excess caused by companions', () => {
+    const roster = [{...guests[0], plusOne: 2}, ...guests.slice(1)]
+    const tables = [mk('a', 'A', 3)]
+    expect(assignTable(tables, roster, 'a', new Set(['g1']), 'me')).not.toBeNull()
+    for (const ids of [['g1', 'g2'], ['g3'], ['missing']]) {
+      expect(assignTable(tables, roster, 'a', new Set(ids), 'me')).toBeNull()
+    }
+    expect(assignTable(tables, roster, 'missing', new Set(['g1']), 'me')).toBeNull()
+  })
+
   it('flags ambiguous pasted names instead of choosing one person silently', () => {
     const roster = [...guests, { ...guests[0], id: 'another' }]
     expect(parseGuestNames('Anna', roster)).toEqual({ known: [], unknown: [], ambiguous: ['Anna'] })

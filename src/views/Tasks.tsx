@@ -1,30 +1,30 @@
-import { uid } from '../seating'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { taskOrder } from '../planning'
+import { isAssigned, sortedTasks, taskPriority, type TaskSort } from '../planning'
 import './planning.css'
+import { SectionManager, TaskForm, priorityLabels, STATUS_LABEL } from './TaskForms'
 import { useStore } from '../store'
 import { categoriesFor } from '../seed'
 import type { Task, TaskStatus, CategoryId } from '../types'
 import { TASK_STATUSES, STATUS_PROGRESS } from '../types'
-import { fmtDate, isOverdue, timeAgo } from '../time'
+import { fmtDate, isOverdue } from '../time'
 
 export interface TaskFocus {
   category: CategoryId
   token: number
 }
 
-const STATUS_LABEL: Record<TaskStatus, 'stNotStarted' | 'stInProgress' | 'stHalfDone' | 'stDone'> = {
-  'not-started': 'stNotStarted',
-  'in-progress': 'stInProgress',
-  'half-done': 'stHalfDone',
-  done: 'stDone',
-}
-
 type Filter = 'all' | 'open' | 'done' | 'overdue' | 'important' | 'unassigned'
 
 export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
-  const { data, t, lang, dispatch, userName } = useStore()
-  const categories = useMemo(() => categoriesFor(data.tasks), [data.tasks])
+  const { data: plan, t, lang, dispatch, userName, access, memberId } = useStore()
+  const full = access.admin || access.tasks === 'edit'
+  const assigned = !access.admin && access.tasks.startsWith('assigned-')
+  const tasks = useMemo(() => assigned ? plan.tasks.filter(x => isAssigned(x, memberId, null)) : plan.tasks,
+    [assigned, plan.tasks, memberId])
+  const categories = useMemo(() => categoriesFor(tasks, plan.sections)
+    .filter(c => !assigned || tasks.some(x => x.category === c.id)), [tasks, plan.sections, assigned])
+  const [managing, setManaging] = useState(false)
+  const [sorts, setSorts] = useState<Partial<Record<CategoryId | 'all', TaskSort>>>({})
   const [cat, setCat] = useState<CategoryId | 'all'>('all')
   const [filter, setFilter] = useState<Filter>('all')
   const [onlyMine, setOnlyMine] = useState(false)
@@ -69,8 +69,8 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     if (filter === 'done' && x.status !== 'done') return false
     if (filter === 'overdue' && (x.status === 'done' || !isOverdue(x.dueDate))) return false
     if (filter === 'important' && !x.important) return false
-    if (filter === 'unassigned' && x.assignee) return false
-    if (onlyMine && x.assignee?.trim().toLowerCase() !== userName?.trim().toLowerCase()) return false
+    if (filter === 'unassigned' && (x.assignee || x.assigneeId)) return false
+    if (onlyMine && !isAssigned(x, memberId, userName)) return false
     if (query) {
       const q = query.trim().toLowerCase()
       if (
@@ -83,21 +83,21 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     return true
   }
 
-  const rows = useMemo(
-    () =>
-      data.tasks
-        .filter(matches)
-        .sort(taskOrder),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.tasks, cat, filter, onlyMine, query, userName],
-  )
+  if (access.tasks === 'none' && !access.admin) return null
+  const de = lang === 'de'
+  const labels: Record<TaskSort, string> = {
+    original: de ? 'Reihenfolge der Eingabe' : 'Order added',
+    deadline: t('dueDate'), priority: de ? 'Priorität' : 'Priority',
+    title: t('title'), assignee: t('assignee'), status: t('status'),
+  }
+  const rows = sortedTasks(tasks.filter(matches), sorts[cat] ?? 'original', lang)
 
   const setTaskStatus = (task: Task, status: TaskStatus) => {
     if (task.status === status) return
     dispatch({ type: 'setTaskStatus', id: task.id, status, user: userName ?? '?' })
     if (status === 'done') {
-      const all = data.tasks.length
-      const doneCount = data.tasks.filter((x) => x.status === 'done').length + 1
+      const all = tasks.length
+      const doneCount = tasks.filter((x) => x.status === 'done').length + 1
       if (doneCount === all) {
         setToast('🎉 ' + (lang === 'de' ? 'Alles erledigt – wunderbar!' : 'Everything is done – wonderful!'))
       } else {
@@ -108,10 +108,10 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   }
 
   // Weighted overall progress: half-done counts half, in-progress a quarter.
-  const total = data.tasks.length
-  const doneCount = data.tasks.filter((x) => x.status === 'done').length
-  const pct = total ? Math.round((data.tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) / total) * 100) : 0
-  const names = new Set([userName, ...data.tasks.map(task => task.assignee)])
+  const total = tasks.length
+  const doneCount = tasks.filter((x) => x.status === 'done').length
+  const pct = total ? Math.round((tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) / total) * 100) : 0
+  const names = new Set([userName, ...tasks.map(task => task.assignee)])
   const filters: Record<Filter, string> = {
     all: t('all'), open: t('open'), overdue: t('overdueTasks'), important: t('important'),
     unassigned: t('unassigned'), done: t('done'),
@@ -128,10 +128,22 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     <div className="view">
       <div className="view-head">
         <h2 className="view-title">{t('tasks')}</h2>
-        <button className="btn primary" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? '✕' : '+'} {t('addTask')}
-        </button>
+        {full && <div className="task-tools">
+          <button className="btn" aria-expanded={managing} onClick={() => {
+            setShowForm(false)
+            setEditingId(null)
+            setManaging(!managing)
+          }}>{de ? 'Bereiche verwalten' : 'Manage sections'}</button>
+          <button className="btn primary" onClick={() => {
+            setManaging(false)
+            setEditingId(null)
+            setShowForm(!showForm)
+          }}>{showForm ? t('cancel') : '+ ' + t('addTask')}</button>
+        </div>}
       </div>
+
+      {full && managing && <SectionManager categories={categories}
+        onDone={id => { setManaging(false); reset(); setCat(id ?? 'all') }} />}
 
       <datalist id="task-assignees">
         {Array.from(names).map(name => name && <option key={name} value={name} />)}
@@ -150,35 +162,33 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           {(Object.keys(filters) as Filter[]).map(key => (
             <Chip key={key} active={filter === key} onClick={() => setFilter(key)}>{filters[key]}</Chip>
           ))}
-          {userName && <Chip className="mine-chip" active={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>
+          {!assigned && userName && <Chip className="mine-chip" active={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>
             {t('mine')}
           </Chip>}
         </div>
       </div>
 
-      {/* Categories fixed on top: sticky tab strip, one tab per category */}
-      <div className="cat-tabs" role="tablist" aria-label={t('category')}>
+
+      <div className="cat-tabs" role="group" aria-label={t('category')}>
         <button
-          role="tab"
           className={`cat-tab all ${cat === 'all' ? 'active' : ''}`}
-          onClick={() => setCat('all')}
-          aria-selected={cat === 'all'}
+          onClick={() => { setCat('all'); setEditingId(null) }}
+          aria-pressed={cat === 'all'}
         >
           <span className="ct-icon">✦</span>
           <span className="ct-name">{t('all')}</span>
           <span className="ct-count">{doneCount}/{total}</span>
         </button>
         {categories.map((c) => {
-          const cs = data.tasks.filter((x) => x.category === c.id)
+          const cs = tasks.filter((x) => x.category === c.id)
           const cd = cs.filter((x) => x.status === 'done').length
           return (
             <button
               key={c.id}
-              role="tab"
               className={`cat-tab ${cat === c.id ? 'active' : ''}`}
               style={{ ['--sec' as string]: c.color }}
-              onClick={() => setCat(c.id)}
-              aria-selected={cat === c.id}
+              onClick={() => { setCat(c.id); setEditingId(null) }}
+              aria-pressed={cat === c.id}
             >
               <span className="ct-icon">{c.icon}</span>
               <span className="ct-name">{lang === 'de' ? c.de : c.en}</span>
@@ -202,7 +212,15 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </div>
       </div>
 
-      {showForm && (
+      <div className="task-sort">
+        {de ? 'Sortieren nach' : 'Sort by'}
+        <select className="task-status-sort" aria-label={de ? 'Sortieren nach' : 'Sort by'} value={sorts[cat] ?? 'original'}
+          onChange={e => setSorts({ ...sorts, [cat]: e.target.value as TaskSort })}>
+          {(Object.keys(labels) as TaskSort[]).map(key => <option key={key} value={key}>{labels[key]}</option>)}
+        </select>
+      </div>
+
+      {full && showForm && (
         <TaskForm
           onDone={saved => {
             setShowForm(false)
@@ -251,7 +269,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
                       showCatCol={showCatCol}
                       cols={showCatCol ? 5 : 4}
                       editing={editingId === task.id}
-                      onOpenEdit={() => setEditingId(task.id)}
+                      onOpenEdit={() => { setShowForm(false); setManaging(false); setEditingId(task.id) }}
                       onCloseEdit={() => setEditingId(null)}
                       onStatus={(s) => setTaskStatus(task, s)}
                     />
@@ -301,15 +319,18 @@ function RowPair({
   onCloseEdit: () => void
   onStatus: (s: TaskStatus) => void
 }) {
-  const { t, lang, userName } = useStore()
-  const lastUser = task.updatedBy === userName ? t('you') : task.updatedBy
-  const editingTask = editing ? task : null
+  const { t, lang, access, memberId, members } = useStore()
+  const editable = access.admin || access.tasks === 'edit' ||
+    (access.tasks === 'assigned-edit' && isAssigned(task, memberId, null))
+  const editingTask = editable && editing ? task : null
+  const priority = taskPriority(task)
+  const assignee = members.find(m => m.id === task.assigneeId)?.name ?? task.assignee
   return (
     <>
       <tr className={`task-row ${task.status === 'done' ? 'is-done' : ''}`}>
         <td className="cell-status">
           <select className="task-status" aria-label={t('status') + ' · ' + task.title}
-            value={task.status} disabled={editing} onChange={e => onStatus(e.target.value as TaskStatus)}>
+            value={task.status} disabled={editing || !editable} onChange={e => onStatus(e.target.value as TaskStatus)}>
             {TASK_STATUSES.map(s => <option key={s} value={s}>{t(STATUS_LABEL[s])}</option>)}
           </select>
         </td>
@@ -330,14 +351,12 @@ function RowPair({
             <span className="task-title">{task.title}</span>
           </div>
           <div className="t-meta">
-            {task.assignee && <span className="assignee">👤 {task.assignee}</span>}
-            {task.notes && <span className="notes-preview" title={task.notes}>📝 {task.notes}</span>}
-            {task.updatedAt ? (
-              <span className="updated">
-                {t('lastChanged')} {lastUser} · {timeAgo(task.updatedAt, lang)}
-              </span>
-            ) : null}
+            <span className={'task-priority ' + priority}>
+              {priorityLabels(lang)[priority]}
+            </span>
+            {assignee && <span className="assignee">{assignee}</span>}
           </div>
+          {task.notes && <div className="task-note">{task.notes}</div>}
         </td>
         <td className="cell-due">
           {task.dueDate ? (
@@ -347,20 +366,20 @@ function RowPair({
           )}
         </td>
         <td className="cell-actions">
-          <button
+          {editable && <button
             className="row-btn"
             title={t('edit')}
             aria-label={t('edit') + ' · ' + task.title}
             onClick={editing ? onCloseEdit : onOpenEdit}
           >
             ✏️
-          </button>
+          </button>}
         </td>
       </tr>
       {editingTask && (
         <tr className="edit-row">
           <td colSpan={cols}>
-            <TaskEditor task={editingTask} onClose={onCloseEdit} />
+            <TaskForm task={editingTask} onDone={onCloseEdit} />
           </td>
         </tr>
       )}
@@ -368,227 +387,15 @@ function RowPair({
   )
 }
 
-/* Inline editor – one expanded row under the task it edits. */
-function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { t, lang, dispatch, userName } = useStore()
-  const [title, setTitle] = useState(task.title)
-  const { category, categoryField } = useCategoryField(task.category)
-  const [assignee, setAssignee] = useState(task.assignee ?? '')
-  const [dueDate, setDueDate] = useState(task.dueDate ?? '')
-  const [status, setStatus] = useState<TaskStatus>(task.status)
-  const [notes, setNotes] = useState(task.notes ?? '')
-  const [important, setImportant] = useState(task.important ?? false)
-  const [version] = useState(task.updatedAt)
-  const stale = version !== task.updatedAt
-  const [delConfirm, setDelConfirm] = useState(false)
-
-  function save() {
-    if (!title.trim() || !category || stale) return
-    const now = Date.now()
-    dispatch({
-      type: 'updateTask',
-      user: userName ?? '?',
-      task: {
-        ...task,
-        title: title.trim(),
-        category,
-        assignee: assignee.trim() || undefined,
-        dueDate: dueDate || undefined,
-        status,
-        notes: notes.trim() || undefined,
-        important: important || undefined,
-        completedAt: status === 'done' ? (task.completedAt ?? now) : undefined,
-        completedBy: status === 'done' ? (task.completedBy ?? (userName ?? '?')) : undefined,
-      },
-    })
-    onClose()
-  }
-
-  function del() {
-    if (!delConfirm) {
-      setDelConfirm(true)
-      return
-    }
-    dispatch({ type: 'deleteTask', id: task.id, user: userName ?? '?' })
-    onClose()
-  }
-
-  return (
-    <form className="task-editor" onSubmit={e => { e.preventDefault(); save() }}>
-      <div className="te-title">
-        ✏️ {t('editTask')}
-      </div>
-      <label className="field">
-        <span>{t('title')}</span>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <div className="field-row">
-        {categoryField}
-        <label className="field">
-          <span>{t('assignee')}</span>
-          <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder={t('unassigned')} />
-        </label>
-      </div>
-      <div className="field-row">
-        <label className="field">
-          <span>{t('dueDate')}</span>
-          <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('status')}</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>
-            {TASK_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(STATUS_LABEL[s])}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label className="field">
-        <span>{t('notes')}</span>
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <button
-        type="button"
-        className={`te-important ${important ? 'on' : ''}`}
-        onClick={() => setImportant(!important)}
-      >
-        ★ {t('important')}
-      </button>
-      {stale && <div role="alert" className="plan-warning">
-        {lang === 'de' ? 'Aufgabe wurde geändert. Bitte erneut öffnen.' : 'Task changed. Reopen to edit the latest version.'}
-      </div>}
-      <div className="form-actions te-actions">
-        <button type="button" className="btn danger" onClick={del} disabled={stale}>
-          {delConfirm ? `🗑 ${t('confirmDelete')}` : `🗑 ${t('delete')}`}
-        </button>
-        <span className="te-spacer" />
-        <button type="button" className="btn" onClick={onClose}>
-          {t('cancel')}
-        </button>
-        <button className="btn primary" type="submit" disabled={stale || !title.trim() || !category}>
-          {t('save')}
-        </button>
-      </div>
-      {delConfirm && <div className="te-hint">⚠️ {t('reallyDelete')}</div>}
-    </form>
-  )
-}
-
-function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
-  const { t, dispatch, userName } = useStore()
-  const [title, setTitle] = useState('')
-  const { category, categoryField } = useCategoryField(defaultCategory ?? 'sonstiges')
-  const [assignee, setAssignee] = useState('')
-  const [dueDate, setDueDate] = useState('')
-  const [notes, setNotes] = useState('')
-  const [important, setImportant] = useState(false)
-
-  function save() {
-    if (!title.trim() || !category) return
-    const id = uid('task')
-    dispatch({
-      type: 'addTask',
-      user: userName ?? '?',
-      task: {
-        id,
-        title: title.trim(),
-        category,
-        assignee: assignee.trim() || undefined,
-        dueDate: dueDate || undefined,
-        notes: notes.trim() || undefined,
-        status: 'not-started',
-        important,
-        updatedAt: Date.now(),
-        updatedBy: userName ?? '?',
-      },
-    })
-    onDone({ category, title: title.trim() })
-  }
-
-  return (
-    <form className="card form" onSubmit={e => { e.preventDefault(); save() }}>
-      <h3 className="form-title">+ {t('addTask')}</h3>
-      <label className="field">
-        <span>{t('title')}</span>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          autoFocus
-        />
-      </label>
-      <div className="field-row">
-        {categoryField}
-        <label className="field">
-          <span>{t('assignee')}</span>
-          <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} />
-        </label>
-      </div>
-      <div className="field-row">
-        <label className="field">
-          <span>{t('dueDate')}</span>
-          <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>{t('notes')}</span>
-          <input
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-          />
-        </label>
-      </div>
-      <label><input type="checkbox" checked={important} onChange={e => setImportant(e.target.checked)} /> {t('important')}</label>
-      <div className="form-actions">
-        <button type="button" className="btn" onClick={() => onDone()}>
-          {t('cancel')}
-        </button>
-        <button className="btn primary" type="submit" disabled={!title.trim() || !category}>
-          {t('add')}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-  className,
-}: {
+function Chip({ active, onClick, children, className = '' }: {
   active: boolean
   onClick: () => void
   children: ReactNode
   className?: string
 }) {
   return (
-    <button aria-pressed={active} className={`chip ${className ?? ''} ${active ? 'active' : ''}`} onClick={onClick}>
+    <button aria-pressed={active} className={'chip ' + className + (active ? ' active' : '')} onClick={onClick}>
       {children}
     </button>
   )
-}
-
-function useCategoryField(initial: CategoryId) {
-  const { data, lang, t } = useStore()
-  const categories = categoriesFor(data.tasks)
-  const [choice, setChoice] = useState<CategoryId | 'new'>(initial)
-  const [name, setName] = useState('')
-  const clean = name.trim()
-  const match = categories.find(c => c[lang].toLowerCase() === clean.toLowerCase())
-  const category: CategoryId | undefined = choice !== 'new' ? choice
-    : clean ? match?.id ?? `custom:${clean}` : undefined
-  const label = lang === 'de' ? 'Neue Kategorie' : 'New category'
-  const categoryField = <div className="field">
-    <label className="field">
-      <span>{t('category')}</span>
-      <select value={choice} onChange={e => setChoice(e.target.value as typeof choice)}>
-        {categories.map(c => <option key={c.id} value={c.id}>{c.icon} {c[lang]}</option>)}
-        <option value="new">+ {label}</option>
-      </select>
-    </label>
-    {choice === 'new' && <input required maxLength={40} aria-label={label} placeholder={label}
-      value={name} onChange={e => setName(e.target.value)} />}
-  </div>
-  return { category, categoryField }
 }

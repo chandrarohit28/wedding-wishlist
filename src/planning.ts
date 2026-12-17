@@ -1,3 +1,4 @@
+import { STATUS_PROGRESS } from './types'
 import type { Payment, PaymentStatus, Task } from './types'
 
 // Keep arithmetic in minor units. Older saves can contain floating-point noise.
@@ -49,7 +50,30 @@ export function byDeadline(a: { dueDate?: string }, b: { dueDate?: string }) {
   return a.dueDate.localeCompare(b.dueDate)
 }
 
-export function taskOrder(a: Task, b: Task) {
-  return Number(a.status === 'done') - Number(b.status === 'done') ||
-    byDeadline(a, b) || Number(!!b.important) - Number(!!a.important)
+export type TaskSort = 'original' | 'deadline' | 'priority' | 'title' | 'assignee' | 'status'
+export type Priority = NonNullable<Task['priority']>
+const priorityRank = { high: 0, medium: 1, low: 2 }
+
+export function taskPriority(task: Task): Priority {
+  return task.priority ?? (task.important ? 'high' : 'medium')
+}
+
+export function sortedTasks(tasks: Task[], order: TaskSort, lang: 'de' | 'en') {
+  if (order === 'original') return tasks
+  const collator = new Intl.Collator(lang, { sensitivity: 'base', numeric: true })
+  return [...tasks].sort((a, b) => {
+    switch (order) {
+      case 'deadline': return byDeadline(a, b)
+      case 'priority': return priorityRank[taskPriority(a)] - priorityRank[taskPriority(b)]
+      case 'title': return collator.compare(a.title, b.title)
+      case 'assignee': return Number(!a.assignee) - Number(!b.assignee) ||
+        collator.compare(a.assignee ?? '', b.assignee ?? '')
+      case 'status': return STATUS_PROGRESS[a.status] - STATUS_PROGRESS[b.status]
+    }
+  })
+}
+
+export function isAssigned(task: Task, memberId: string | null, name: string | null) {
+  if (memberId || task.assigneeId) return !!memberId && task.assigneeId === memberId
+  return !!name && task.assignee?.trim().toLowerCase() === name.trim().toLowerCase()
 }

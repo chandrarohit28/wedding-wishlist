@@ -23,3 +23,64 @@
   .payments-view .pay-summary {grid-template-columns:1fr}
   .payments-view .ps-cell {display:flex;justify-content:space-between;align-items:center;gap:12px}
 }
+
+.view .cat-tabs {
+  position: static;
+  flex-wrap: wrap;
+  overflow: visible;
+  backdrop-filter: none;
+}
+.cat-tabs .cat-tab {
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+  min-height: 38px;
+}
+.cat-tabs .cat-tab.active {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.ct-name, .task-table .cat-chip {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.task-tools, .task-sort {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.task-sort {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 12px 0;
+  justify-content: flex-end;
+}
+.task-status-sort, .field textarea {
+  max-width: 100%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+}
+.field textarea {width: 100%; resize: vertical}
+.task-priority {font-weight: 700; border-radius: 12px; padding: 2px 8px}
+.task-priority.high {background: #ffe6dd; color: #983d22}
+.task-priority.medium {background: #f7eed4; color: #6a511b}
+.task-priority.low {background: #e4efe8; color: #325b49}
+.task-note {
+  margin-top: 6px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task-table .task-row .cell-title {min-width: 0}
+@media (max-width:680px) {
+  .task-table .task-row {grid-template-columns: minmax(0,1fr) auto}
+  .task-table .cell-cat {max-width: 100%}
+  .task-table .task-editor .field-row {flex-wrap: wrap}
+}

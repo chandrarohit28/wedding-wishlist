@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2, Users } from 'lucide-react'
+import { TableRoster } from './TableRoster'
 import { useStore } from '../store'
 import type { SeatingTable } from '../types'
 import {
@@ -23,7 +24,9 @@ import {
 const CAPACITY_PRESETS = [2, 4, 6, 8, 10, 12, 16, 20]
 
 export default function Seating() {
-  const { data, t, lang, dispatch, userName } = useStore()
+  const { data, t, lang, dispatch, userName, access } = useStore()
+  const editable = access.seating === 'edit'
+  const [rosterId, setRosterId] = useState<string | null>(null)
   const user = userName ?? '?'
   const tables = data.seatingTables ?? []
 
@@ -45,6 +48,8 @@ export default function Seating() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [data.guests, tables])
 
+  if (access.seating === 'none') return null
+  const roster = tables.find(t => t.id === rosterId)
   const seatedCount = tables.reduce((n, table) => n + occupiedSeats(table, sizes), 0)
   const seatableTotal = seatableGuests(data.guests).reduce((n, g) => n + partySize(g), 0)
   const guestLabel = (id: string) => {
@@ -60,6 +65,7 @@ export default function Seating() {
   }
 
   function save(tablesNext: SeatingTable[], logMsg: string) {
+    if (!editable) return
     dispatch({ type: 'setSeatingTables', tables: tablesNext, user, message: logMsg })
   }
 
@@ -76,7 +82,8 @@ export default function Seating() {
     }
     save([...tables, nt], lang === 'de' ? `+ Tisch „${nt.name}“` : `+ table "${nt.name}"`)
     setEditing(null)
-    toastFor(lang === 'de' ? `Tisch „${nt.name}“ angelegt` : `Table "${nt.name}" created`)
+    if (seatableTotal > 0) setRosterId(nt.id)
+    else toastFor(lang === 'de' ? `Tisch „${nt.name}“ angelegt` : `Table "${nt.name}" created`)
   }
 
   function updateTable(t: SeatingTable) {
@@ -148,7 +155,7 @@ export default function Seating() {
 
   function doImport(text: string, createUnknown: boolean) {
     const { known, unknown, ambiguous } = parseGuestNames(text, data.guests)
-    if (ambiguous.length) return
+    if (!editable || access.guests !== 'edit' || ambiguous.length) return
     if (known.length === 0 && unknown.length === 0) return
     const fresh = createUnknown ? unknown.map(name => ({
       id: uid('guest'), name, status: 'invited' as const, updatedAt: Date.now(), updatedBy: user,
@@ -172,13 +179,16 @@ export default function Seating() {
           <h2 className="view-title">{t('seating')}</h2>
           <div className="view-sub">
             {lang === 'de'
-              ? 'Alle außer Absagen, inklusive Begleitung. Bei Bedarf werden automatisch Tische ergänzt.'
-              : 'Includes companions and everyone except declines. Auto-arrange adds tables as needed.'}
+              ? 'Alle außer Absagen, inklusive Begleitung.'
+              : 'Includes companions and everyone except declines.'}
+            {editable && (lang === 'de'
+              ? ' Lege einen Tisch an und wähle Gäste aus oder lass sie automatisch platzieren.'
+              : ' Create a table and choose its guests, or auto-arrange to add tables as needed.')}
           </div>
         </div>
-        <button className="btn primary" onClick={() => setEditing('new')}>
+        {editable && <button className="btn primary" onClick={() => setEditing('new')}>
           + {t('addTable')}
-        </button>
+        </button>}
       </div>
 
       {/* progress + quick actions */}
@@ -207,13 +217,13 @@ export default function Seating() {
           />
         </div>
         {complete && <div className="seat-complete-note">🥂 {t('allSeated')}</div>}
-        {pool.length > 0 && tables.length > 0 && (
+        {editable && pool.length > 0 && tables.length > 0 && (
           <label className="seat-import-create">
             <input type="checkbox" checked={allowGrowth} onChange={e => setAllowGrowth(e.target.checked)} />
             {lang === 'de' ? 'Bei Bedarf Tische vergrößern (bis 24 Plätze)' : 'Allow tables to expand up to 24 seats'}
           </label>
         )}
-        <div className="seat-toolbar">
+        {editable && <div className="seat-toolbar">
           {pool.length > 0 && (
             <button className="btn sm" onClick={autoSeat} disabled={seatableTotal === 0}>
               ✦ {t('autoArrange')}
@@ -221,28 +231,39 @@ export default function Seating() {
           )}
           {/* import stays reachable even when everyone is seated — a new
               list typically brings new guests to seat */}
-          <button className="btn sm" onClick={() => setImportOpen((v) => !v)}>
+          {access.guests === 'edit' && <button className="btn sm" onClick={() => setImportOpen((v) => !v)}>
             ⤓ {t('importList')}
-          </button>
-        </div>
+          </button>}
+        </div>}
       </div>
 
-      {importOpen && <ImportList onImport={doImport} onCancel={() => setImportOpen(false)} />}
+      {editable && access.guests === 'edit' && importOpen && <ImportList onImport={doImport} onCancel={() => setImportOpen(false)} />}
 
-      {editing === 'new' && (
+      {editable && editing === 'new' && (
         <TableEditor
           prefix={`T${nextTableNumber(tables.map(x => x.name), 'T')}`}
-          suggested={suggestCapacity(Math.min(8, seatableTotal - seatedCount || 8))}
+          suggested={suggestCapacity(pool.reduce((n, g) => Math.max(n, partySize(g)), Math.min(8, seatableTotal - seatedCount || 8)))}
           onCreate={createTable}
           onCancel={() => setEditing(null)}
         />
       )}
 
+      {editable && roster && <TableRoster
+        key={roster.id}
+        table={roster}
+        onCancel={() => setRosterId(null)}
+        onSave={(next, message) => {
+          save(next, message)
+          setRosterId(null)
+          toastFor(message)
+        }}
+      />}
+
       {/* the tables */}
       <div className="seat-tables">
         {tables.length === 0 && (
           <div className="card list empty seat-empty">
-            🪑 {t('noTables')}
+            🪑 {editable ? t('noTables') : t('noItems')}
           </div>
         )}
         {[...tables]
@@ -256,6 +277,7 @@ export default function Seating() {
               poolOptions={tables}
               editing={editing === tb.id}
               activeGuest={activeGuest?.tableId === tb.id ? activeGuest.guestId : null}
+              onRoster={() => { setActiveGuest(null); setRosterId(tb.id) }}
               onEdit={() => setEditing((cur) => (cur === tb.id ? null : tb.id))}
               onSelectGuest={(guestId) => setActiveGuest({ tableId: tb.id, guestId })}
               onMove={(guestId, to) => place(guestId, to)}
@@ -281,6 +303,7 @@ export default function Seating() {
               {pool.map((g) => (
                 <button
                   key={g.id}
+                  disabled={!editable}
                   className={`seat-chip ${activeGuest?.tableId === null && activeGuest?.guestId === g.id ? 'active' : ''}`}
                   onClick={() =>
                     activeGuest?.tableId === null && activeGuest.guestId === g.id
@@ -293,7 +316,7 @@ export default function Seating() {
                 </button>
               ))}
             </div>
-            {activeGuest?.tableId === null && (
+            {editable && activeGuest?.tableId === null && (
               <SeatPicker
                 guestName={guestLabel(activeGuest.guestId)}
                 sizes={sizes}
@@ -325,6 +348,7 @@ function TableCard({
   editing,
   activeGuest,
   onEdit,
+  onRoster,
   onSelectGuest,
   onMove,
   onClosePicker,
@@ -337,6 +361,7 @@ function TableCard({
   poolOptions: SeatingTable[]
   editing: boolean
   activeGuest: string | null
+  onRoster: () => void
   onEdit: () => void
   onSelectGuest: (guestId: string) => void
   onMove: (guestId: string, toTableId: string | null) => void
@@ -344,7 +369,8 @@ function TableCard({
   onCommit: (t: SeatingTable) => void
   onDelete: () => void
 }) {
-  const { t } = useStore()
+  const { t, lang, access } = useStore()
+  const editable = access.seating === 'edit'
   const seated = occupiedSeats(table, sizes)
   const over = Math.max(0, seated - table.capacity)
   const free = table.capacity - seated
@@ -363,10 +389,10 @@ function TableCard({
             )}
           </div>
         </div>
-        <div className="seat-table-actions">
+        {editable && <div className="seat-table-actions">
           <button className="btn sm" aria-label={t('edit') + ' · ' + table.name} onClick={onEdit}><Pencil size={16} aria-hidden /></button>
           <button className="btn sm danger" aria-label={t('deleteTable') + ' · ' + table.name} onClick={onDelete}><Trash2 size={16} aria-hidden /></button>
-        </div>
+        </div>}
       </div>
 
       <div className="seat-progress">
@@ -379,12 +405,17 @@ function TableCard({
         />
       </div>
 
-      {seated === 0 && <div className="seat-table-empty">—</div>}
+      {editable && <button className="btn sm roster-open" onClick={onRoster}>
+        <Users size={16} aria-hidden />
+        {lang === 'de' ? 'Gäste auswählen' : 'Choose guests'}
+        <span className="roster-sr"> · {table.name}</span>
+      </button>}
       {seated > 0 && (
         <div className="seat-chips">
           {table.guestIds.map((id) => (
             <button
               key={id}
+              disabled={!editable}
               className={`seat-chip ${activeGuest === id ? 'active' : ''}`}
               onClick={() => onSelectGuest(id)}
             >
@@ -395,7 +426,7 @@ function TableCard({
         </div>
       )}
 
-      {activeGuest && (
+      {editable && activeGuest && (
         <SeatPicker
           guestName={guestOf(activeGuest)}
           currentTableId={table.id}
@@ -407,7 +438,7 @@ function TableCard({
         />
       )}
 
-      {editing && <TableEditor table={table} onUpdate={onCommit} onCancel={onEdit} />}
+      {editable && editing && <TableEditor table={table} onUpdate={onCommit} onCancel={onEdit} />}
     </div>
   )
 }

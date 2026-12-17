@@ -4,13 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "npm run server-build && node build-server/main.js --dev",
     "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "preview": "node build-server/main.js",
     "test": "vitest run",
-    "typecheck": "tsc -b",
-    "postbuild": "node tools/cache-shell.mjs",
-    "e2e": "playwright test"
+    "typecheck": "tsc -b && tsc -p tsconfig.server.json",
+    "postbuild": "node tools/cache-shell.mjs && npm run server-build",
+    "e2e": "playwright test",
+    "start": "node build-server/main.js",
+    "server-build": "vite build --ssr server/main.ts --outDir build-server"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
@@ -21,6 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^6.3.1",

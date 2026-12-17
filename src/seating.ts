@@ -135,6 +135,33 @@ export function autoArrange(
   return { ...result, created: result.newTables > 0, seated: result.placed }
 }
 
+/** Replace a single table's roster atomically. Removed parties return to the
+ * waiting list, transferred parties leave their previous table. */
+export function assignTable(
+  tables: SeatingTable[],
+  guests: Guest[],
+  tableId: string,
+  selected: ReadonlySet<string>,
+  user: string,
+  now = Date.now(),
+): SeatingTable[] | null {
+  const target = tables.find(t => t.id === tableId)
+  if (!target) return null
+  const sizes = partySizes(seatableGuests(guests))
+  let count = 0
+  for (const id of selected) {
+    const size = sizes.get(id)
+    if (!size) return null
+    count += size
+  }
+  if (count > target.capacity) return null
+  return tables.map(t => {
+    const guestIds = t.id === tableId ? [...selected] : t.guestIds.filter(id => !selected.has(id))
+    if (t.guestIds.length === guestIds.length && guestIds.every((id, i) => t.guestIds[i] === id)) return t
+    return { ...t, guestIds, updatedAt: now, updatedBy: user }
+  })
+}
+
 /** Move one guest to another table (or to no table at all). */
 export function moveGuest(
   tables: SeatingTable[],

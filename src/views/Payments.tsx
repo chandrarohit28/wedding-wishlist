@@ -23,7 +23,7 @@ function overdue(p: Payment) {
 }
 
 export default function Payments() {
-  const { data, t, de, money, statusLabel } = usePayments()
+  const { data, t, de, money, statusLabel, access } = usePayments()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'overdue' | PaymentStatus>('all')
@@ -44,9 +44,9 @@ export default function Payments() {
     <div className="view payments-view">
       <div className="view-head">
         <h2 className="view-title">{t('payments')}</h2>
-        <button className="btn primary" onClick={() => setAdding(!adding)}>
+        {access.payments === 'edit' && <button className="btn primary" onClick={() => setAdding(!adding)}>
           {adding ? t('cancel') : '+ ' + t('addPayment')}
-        </button>
+        </button>}
       </div>
       <div className="card pay-summary">
         <div className="ps-cell">
@@ -70,7 +70,7 @@ export default function Payments() {
         </div>}
       </div>
 
-      {adding && <PaymentForm onDone={saved => { setAdding(false); if (saved) clearFilters() }} />}
+      {access.payments === 'edit' && adding && <PaymentForm onDone={saved => { setAdding(false); if (saved) clearFilters() }} />}
       {data.payments.length > 0 && <div className="filter-bar">
         <input type="search" className="search" aria-label={t('search')} placeholder={t('search')}
           value={query} onChange={e => setQuery(e.target.value)} />
@@ -94,7 +94,7 @@ export default function Payments() {
 }
 
 function PaymentRow({ p }: { p: Payment }) {
-  const { t, lang, dispatch, userName, money, de, statusLabel } = usePayments()
+  const { t, lang, dispatch, userName, money, de, statusLabel, access } = usePayments()
   const [advance, setAdvance] = useState('')
   const [editing, setEditing] = useState(false)
   const status = paymentStatusOf(p)
@@ -124,7 +124,7 @@ function PaymentRow({ p }: { p: Payment }) {
         <span className="pay-paid">{money(paid)}</span>
         <span className="pay-due"> / {p.amount == null ? (de ? 'Preis offen' : 'Price pending') : money(p.amount)}</span>
       </div>
-      {editing ? <PaymentForm p={p} onDone={() => setEditing(false)} /> : <>
+      {editing && access.payments === 'edit' ? <PaymentForm p={p} onDone={() => setEditing(false)} /> : <>
         {!!p.amount && <div className="pay-bar">
           <div className="pay-bar-fill" style={{ width: Math.min(100, paid / p.amount * 100) + '%' }} />
         </div>}
@@ -132,7 +132,7 @@ function PaymentRow({ p }: { p: Payment }) {
           <span className="lbl">{t('remaining')}</span>
           <span className="val">{money(remaining)}</span>
         </div>}
-        <div className="pay-actions">
+        {access.payments === 'edit' && <div className="pay-actions">
           {canUndo && <button className="btn sm" onClick={() => update({ ...p, status: p.paidAmount ? 'partial' : 'open' })}>
             {de ? 'Zahlung rückgängig' : 'Undo settlement'} · {money(p.paidAmount ?? 0)}
           </button>}
@@ -150,7 +150,7 @@ function PaymentRow({ p }: { p: Payment }) {
           <button className="btn sm danger" onClick={() => {
             if (window.confirm(t('reallyDelete') + ' · ' + p.name)) dispatch({ type: 'deletePayment', id: p.id, user })
           }}>{t('delete')}</button>
-        </div>
+        </div>}
         {advance && !updated && <div role="alert" className="plan-warning">
           {de ? 'Positiven Betrag mit maximal zwei Nachkommastellen eingeben.' : 'Enter a positive amount with up to two decimals.'}
           {p.amount != null && ' Max. ' + money(remaining)}

@@ -1,4 +1,5 @@
 export type CategoryId =
+  | `section:${string}`
   | `custom:${string}`
   | 'organisieren'
   | 'kuchen'
@@ -38,6 +39,8 @@ export interface Task {
   status: TaskStatus
   category: CategoryId
   assignee?: string
+  assigneeId?: string
+  priority?: 'low' | 'medium' | 'high'
   dueDate?: string // ISO yyyy-mm-dd
   important?: boolean
   updatedAt: number
@@ -104,6 +107,7 @@ export interface ActivityItem {
 }
 
 export interface AppData {
+  sections?: Category[]
   tasks: Task[]
   payments: Payment[]
   guests: Guest[]

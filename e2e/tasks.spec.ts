@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test'
+
+test('sections, priorities, notes and moving tasks', async ({ page }) => {
+  const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
+  await page.goto('/')
+  await button('English').click()
+  await page.getByLabel('Your name').fill('Alex')
+  await page.locator('.setup button').click()
+  await page.getByRole('navigation').getByText('Tasks', { exact: true }).click()
+  const decoration = page.locator('.cat-tab').filter({ hasText: 'Decoration' })
+  await expect(decoration).toBeVisible()
+  expect(await decoration.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true)
+  await button('Manage sections').click()
+  await page.getByLabel('Section name').fill('Reception')
+  await button('Add').click()
+  const section = page.locator('.cat-tab').filter({ hasText: 'Reception' })
+  await expect(section).toHaveAttribute('aria-pressed', 'true')
+
+  for (const [title, priority] of [['Lights', 'low'], ['Reserve band', 'high']]) {
+    await button(/Add task/).click()
+    await page.getByRole('textbox', { name: 'Title' }).fill(title)
+    await page.getByRole('combobox', { name: 'Priority' }).selectOption(priority)
+    await page.getByRole('textbox', { name: 'Notes' }).fill('Ask Sam')
+    await button('Add').click()
+  }
+  const titles = page.locator('.task-title')
+  await page.locator('.task-status').first().selectOption('done')
+  await expect(titles).toHaveText(['Lights', 'Reserve band'])
+  await page.getByRole('combobox', { name: 'Sort by' }).selectOption('priority')
+  await expect(titles).toHaveText(['Reserve band', 'Lights'])
+  await button(/Edit · Lights/).click()
+  await page.locator('.task-editor select').first().selectOption('deko')
+  await button('Save').click()
+  await expect(titles).toHaveText(['Reserve band'])
+  await decoration.click()
+  await expect(titles).toHaveText(['Lights'])
+  await expect(page.locator('.task-note')).toHaveText('Ask Sam')
+})

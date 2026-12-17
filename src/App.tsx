@@ -1,5 +1,6 @@
+import WorkspacePanel, { Credentials, joining } from './WorkspacePanel'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarHeart, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
+import { Cloud, ArrowRight, CalendarHeart, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
 import { useStore } from './store'
 import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
@@ -16,11 +17,23 @@ export type Tab = keyof typeof icons
 export type { Lang } from './i18n'
 
 export default function App() {
-  const { userName, lang, t, dispatch } = useStore()
+  const { userName, lang, t, dispatch, memberId, access, busy } = useStore()
   const [tab, setTab] = useState<Tab>('dashboard')
   const [taskFocus, setTaskFocus] = useState<TaskFocus | null>(null)
   const header = useRef<HTMLElement>(null)
   const [editing, setEditing] = useState(false)
+  const [panel, setPanel] = useState<'plan' | 'team' | 'login'>('plan')
+  const [showActivity, setShowActivity] = useState(() => {
+    try { return localStorage.getItem('wishlist-activity') === 'yes' } catch { return false }
+  })
+  const de = lang === 'de'
+  const team = 'Team'
+  const visible = (id: Tab) => id === 'dashboard' || (id === 'activity'
+    ? access.admin && showActivity : access[id] !== 'none')
+  function open(which: typeof panel) {
+    setPanel(which)
+    setEditing(true)
+  }
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     document.documentElement.lang = lang
@@ -48,12 +61,17 @@ export default function App() {
           onClick={() => dispatch({ type: 'setLang', lang: lang === 'de' ? 'en' : 'de' })}>
           {lang === 'de' ? 'EN' : 'DE'}
         </button>
-        {userName && <button className="profile" aria-label={t('settings')} onClick={() => setEditing(true)}>
+        {busy && <span role="status" className="saving">…</span>}
+        {!joining && (userName
+          ? <button className="lang-switch team" onClick={() => open('team')} title={memberId ? (de ? 'Geteilter Plan' : 'Shared workspace') : (de ? 'Lokaler Plan' : 'Local plan')}>
+            {memberId && <Cloud size={15} aria-hidden />}{team}</button>
+          : <button className="lang-switch" onClick={() => open('login')}>{de ? 'Anmelden' : 'Sign in'}</button>)}
+        {!joining && userName && <button className="profile" aria-label={t('settings')} onClick={() => open(access.admin ? 'plan' : 'team')}>
           <span>{userName}</span><Settings size={18} />
         </button>}
       </div>
     </header>
-    {!userName ? <main className="welcome-panel">
+    {joining ? <main className="join card"><Credentials mode="join" /></main> : !userName ? <main className="welcome-panel">
       <section className="scene intro">
         <div className="eyebrow">{lang === 'de' ? 'Hochzeitsplaner' : 'Wedding planner'}</div>
         <h2>{lang === 'de' ? 'Euer Tag, euer Plan.' : 'Your day, your way.'}</h2>
@@ -62,7 +80,7 @@ export default function App() {
       <PlanForm />
     </main> : <>
       <nav className="tabbar">
-        {(Object.keys(icons) as Tab[]).map(id => {
+        {(Object.keys(icons) as Tab[]).filter(visible).map(id => {
           const Icon = icons[id]
           return <button key={id} className={tab === id ? 'tab active' : 'tab'}
             aria-current={tab === id ? 'page' : undefined} onClick={() => navigate(id)}>
@@ -71,28 +89,40 @@ export default function App() {
         })}
       </nav>
       <main className="content">
-        {tab === 'dashboard' && <Dashboard navigate={navigate} edit={() => setEditing(true)}
+        {tab === 'dashboard' && <Dashboard navigate={navigate} edit={() => open('plan')}
           onOpenCategory={category => {
             navigate('tasks')
             setTaskFocus({ category, token: Date.now() })
           }} />}
-        {tab === 'tasks' && <Tasks focus={taskFocus} />}
-        {tab === 'payments' && <Payments />}
-        {tab === 'guests' && <Guests />}
-        {tab === 'seating' && <Seating />}
-        {tab === 'activity' && <Activity />}
+        {tab === 'tasks' && visible('tasks') && <Tasks focus={taskFocus} />}
+        {tab === 'payments' && visible('payments') && <Payments />}
+        {tab === 'guests' && visible('guests') && <Guests />}
+        {tab === 'seating' && visible('seating') && <Seating />}
+        {tab === 'activity' && visible('activity') && <Activity />}
       </main>
+    </>}
       {editing && <dialog ref={dialog} aria-label={t('settings')} onCancel={() => setEditing(false)}>
         <button className="dismiss" aria-label={t('cancel')} onClick={() => setEditing(false)}><X /></button>
-        <PlanForm close={() => setEditing(false)} />
-        <BackupControls />
+        {panel === 'login' ? <Credentials mode="login" /> : panel === 'team' || !access.admin
+          ? <WorkspacePanel /> : <>
+            <PlanForm close={() => setEditing(false)} />
+            <label className="starter">
+              <input type="checkbox" checked={showActivity} onChange={event => {
+                const enabled = event.target.checked
+                setShowActivity(enabled)
+                if (!enabled && tab === 'activity') navigate('dashboard')
+                try { localStorage.setItem('wishlist-activity', enabled ? 'yes' : 'no') } catch { /* optional */ }
+              }} />
+              {de ? 'Aktivität im Menü anzeigen' : 'Show Activity in navigation'}
+            </label>
+            {!memberId && <BackupControls />}
+          </>}
       </dialog>}
-    </>}
   </div>
 }
 
 function PlanForm({ close }: { close?: () => void }) {
-  const { data, userName, t, lang, dispatch } = useStore()
+  const { data, userName, t, lang, dispatch, memberId } = useStore()
   const de = lang === 'de'
   const s = data.settings
   const [name, setName] = useState(userName ?? '')
@@ -119,7 +149,7 @@ function PlanForm({ close }: { close?: () => void }) {
     <h2>{close ? t('settings') : de ? 'Startet eure Planung' : 'Start planning'}</h2>
     {!close && <p>{de ? 'Nur dein Name ist erforderlich. Der Plan bleibt in diesem Browser.' : 'Only your name is required. Your plan stays in this browser.'}</p>}
     <label className="field"><span>{t('setYourName')}</span>
-      <input required value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder={t('namePlaceholder')} />
+      <input required readOnly={!!memberId} value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder={t('namePlaceholder')} />
     </label>
     <label className="field"><span>{t('coupleNames')}</span>
       <input name="couple" defaultValue={s.coupleNames} maxLength={60} placeholder="Alex & Sam" />

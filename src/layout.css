@@ -81,7 +81,7 @@ body:has(dialog[open]) {overflow:hidden}
   background-image:linear-gradient(90deg,#f9e6d3 49%,transparent 65%),url('/estate.svg'); background-size:100% 100%,51% auto}
 .wedding h2 {font-size:clamp(34px,4vw,54px); margin:10px 0 14px}
 .wedding button {font-size:15px; font-weight:650; padding:5px 0}
-.metrics, .overview-lists {display:grid; gap:16px; grid-template-columns:repeat(3,minmax(0,1fr)); margin:18px 0}
+.metrics {display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); margin:18px 0}
 .metrics button, .seat-link {background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
   padding:21px; text-align:left; font-size:14px; color:var(--ink-2); cursor:pointer; box-shadow:var(--shadow);
   display:flex; flex-direction:column; align-items:stretch}
@@ -127,7 +127,7 @@ body:has(dialog[open]) {overflow:hidden}
   .profile span {max-width:65px}
   .app-header {padding:12px}
   .metrics {grid-template-columns:1fr 1fr; gap:10px}
-  .metrics button:nth-child(2) {grid-column:1/-1; grid-row:2}
+  .metrics button:nth-child(3) {grid-column:1/-1; grid-row:2}
   .metrics span {gap:5px; font-size:13px}
   .metrics button {font-size:13px}
   .overview-lists {grid-template-columns:1fr; gap:10px}
@@ -143,4 +143,52 @@ body:has(dialog[open]) {overflow:hidden}
   .setup .field-row {grid-template-columns:1fr}
   .intro h2 {font-size:28px}
   .metrics button {padding:10px}
+}
+
+.credentials h2, .workspace h2 {font:480 28px var(--font-display); margin:0 28px 14px 0}
+.credentials p, .workspace p, .workspace small, .credentials small {color:var(--ink-2);font-size:14px}
+.credentials [role=alert], .workspace [role=alert] {color:var(--danger)}
+.credentials a {margin-left:10px}
+.credentials + details {margin-top:24px}
+.credentials + details summary {cursor:pointer;margin-bottom:12px}
+.join {max-width:470px;margin:6vh auto;padding:24px}
+.workspace-footer, .person {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.workspace-footer {margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.person {border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.person + button, .invite-link + button {margin-top:16px}
+.workspace small {display:block}
+.workspace fieldset {border:0;min-width:0;padding:0}
+.workspace svg {vertical-align:middle}
+.rights {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-bottom:16px}
+.rights label:has(input), .rights small {grid-column:1/-1}
+.invite-link {padding:14px;background:var(--accent-soft);border-radius:14px;margin-top:12px}
+.invite-link p {margin-top:0}
+.invite-link input {width:100%;margin-bottom:8px;padding:8px;border:1px solid var(--line);border-radius:6px}
+.team {display:flex;align-items:center;gap:4px;font-size:14px;background:var(--accent);color:white}
+.connecting {text-align:center;margin:25vh auto}
+.sync-alert {padding:14px;text-align:center;background:var(--warn-soft);color:var(--ink);position:sticky;top:0;z-index:140}
+.setup + .starter {margin-top:20px}
+.agenda {margin-top:20px;padding:22px}
+.agenda .deadline {font-size:15px}
+.agenda .deadline:last-child {border-bottom:0}
+.budget-only {margin:0}
+.metrics:empty {display:none}
+@media(max-width:620px) {
+  .metrics > :only-child {grid-column:1/-1}
+  .metrics button:nth-child(2):last-child {grid-column:auto;grid-row:auto}
+  .agenda {padding:15px}
+  .agenda .deadline small {max-width:100px;text-align:right}
+  .header-right {gap:5px}
+  .profile {padding:8px 10px}
+  .app-header .lang-switch {padding:6px 9px}
+  .wordmark {font-size:19px}
+  .saving {display:none}
+  .rights {grid-template-columns:1fr}
+}
+@media(max-width:400px) {
+  .profile span {display:none}
+}
+
+@media(max-width:350px) {
+  .wordmark svg {display:none}
 }
