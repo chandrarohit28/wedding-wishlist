@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CATEGORIES, starterTasks } from '../seed'
+import { starterTasks } from '../seed'
 import { uid } from '../seating'
 import { useStore } from '../store'
 import type { CategoryId } from '../types'
@@ -23,8 +23,9 @@ const expenses = [
   ['Details|Details', 'Blumen|Flowers', 'Dekoration|Decorations', 'Papeterie|Stationery', 'Eheringe|Wedding rings', 'Styling|Hair & makeup', 'Transport|Transport'],
 ]
 
-export default function Templates({ payments = false, day, onAdded }: {
+export default function Templates({ payments = false, day, chapter, onAdded }: {
   payments?: boolean
+  chapter?: CategoryId | 'starter'
   day?: 'eve' | 'am-tag'
   onAdded?: () => void
 }) {
@@ -32,7 +33,8 @@ export default function Templates({ payments = false, day, onAdded }: {
   const de = lang === 'de'
   const local = (pair: string) => pair.split('|')[de ? 0 : 1]
   const user = userName ?? '?'
-  const [group, setGroup] = useState<string>(day ?? (payments ? '0' : 'organisieren'))
+  const [expense, setExpense] = useState('0')
+  const group = chapter ?? day ?? expense
   const [selection, setSelection] = useState<{ lang: string; titles: string[] }>({ lang, titles: [] })
   const selected = selection.lang === lang ? selection.titles : []
   const setSelected = (titles: string[]) => setSelection({ lang, titles })
@@ -65,14 +67,12 @@ export default function Templates({ payments = false, day, onAdded }: {
     onAdded?.()
   }
 
-  return <details className="card ideas" open={day ? false : !(payments ? data.payments : data.tasks).length}>
-    <summary>{day ? (de ? 'Ideen' : 'Ideas') : (de ? 'Vorlagen entdecken' : 'Explore templates')}</summary>
-    {!day && <div className="choices">
-      {(payments ? expenses.map(([name], i) => ({ id: String(i), name: local(name) }))
-        : [...CATEGORIES.map(c => ({ id: String(c.id), name: c[lang] })),
-          { id: 'starter', name: de ? 'Checkliste (16)' : 'Starter checklist (16)' }])
+  return <details className="card ideas" open={!!chapter || (payments && !data.payments.length)}>
+    <summary>{day || chapter ? (de ? 'Ideen' : 'Ideas') : (de ? 'Vorlagen entdecken' : 'Explore templates')}</summary>
+    {payments && <div className="choices">
+      {expenses.map(([name], i) => ({ id: String(i), name: local(name) }))
         .map(c => <button key={c.id} className="chip" aria-pressed={group === c.id}
-          onClick={() => { setGroup(c.id); setSelected([]) }}>{c.name}</button>)}
+          onClick={() => { setExpense(c.id); setSelected([]) }}>{c.name}</button>)}
     </div>}
     <div className="idea-list">
       {options.map(item => <label key={item.title}>

@@ -1,4 +1,5 @@
 import Templates from './Templates'
+import { BookOpen, ChevronRight, Plus } from 'lucide-react'
 import { uid } from '../seating'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { taskOrder } from '../planning'
@@ -30,14 +31,28 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [onlyMine, setOnlyMine] = useState(false)
   const [query, setQuery] = useState('')
+  const [chooser, setChooser] = useState(data.tasks.length === 0)
+  const [custom, setCustom] = useState('')
+  const [starter, setStarter] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  const de = lang === 'de'
+  function openChapter(id: CategoryId | 'all') {
+    reset()
+    setCat(id)
+    setShowForm(false)
+    setChooser(false)
+    setCustom('')
+    setStarter(false)
+    setEditingId(null)
+    window.scrollTo(0, 0)
+  }
   const [editingId, setEditingId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [showTop, setShowTop] = useState(false)
 
   useEffect(() => {
-    if (cat !== 'all' && !categories.some(c => c.id === cat)) setCat('all')
-  }, [cat, categories])
+    if (!showForm && cat !== 'all' && !categories.some(c => c.id === cat)) setCat('all')
+  }, [cat, categories, showForm])
 
   // Deep-link from the dashboard: open the matching category tab at the top.
   useEffect(() => {
@@ -129,12 +144,48 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     <div className="view">
       <div className="view-head">
         <h2 className="view-title">{t('tasks')}</h2>
-        <button className="btn primary" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? '✕' : '+'} {t('addTask')}
-        </button>
+        {(!!total || (!chooser && cat !== 'all')) && <button className="btn" onClick={() => {
+          setChooser(!chooser)
+          setShowForm(false)
+        }}>{chooser ? (de ? 'Zurück' : 'Back') : (de ? 'Kapitel wählen' : 'Choose a chapter')}</button>}
       </div>
-
-      {!showForm && <Templates onAdded={reset} />}
+      {(chooser || (!total && cat === 'all')) ? <section className="chapters">
+        <h3><BookOpen size={22} /> {de ? 'Wählt ein Kapitel' : 'Choose a chapter'}</h3>
+        <p>{de ? 'Eigene Aufgaben schreiben oder Ideen auswählen.' : 'Write your own tasks or pick a few ideas to get started.'}</p>
+        <form className="choices" onSubmit={e => {
+          e.preventDefault()
+          const name = custom.trim()
+          if (!name) return
+          openChapter(categories.find(c => c[lang].toLowerCase() === name.toLowerCase())?.id ?? `custom:${name}`)
+          setShowForm(true)
+        }}>
+          <input className="search" aria-label={de ? 'Neues Kapitel' : 'New chapter'} maxLength={40}
+            value={custom} onChange={e => setCustom(e.target.value)} placeholder={de ? 'Eigenes Kapitel benennen' : 'Name your own chapter'} />
+          <button className="btn primary" disabled={!custom.trim()}><Plus size={16}/> {de ? 'Kapitel anlegen' : 'Create chapter'}</button>
+        </form>
+        <div className="chapter-grid">
+          {categories.map(c => <button key={c.id} onClick={() => openChapter(c.id)}>
+            {c[lang]} <ChevronRight size={16} />
+          </button>)}
+        </div>
+        <button className="btn" aria-expanded={starter} onClick={() => setStarter(!starter)}>
+          {de ? 'Checkliste (16)' : 'Starter checklist (16)'}
+        </button>
+        {starter && <Templates chapter="starter" onAdded={() => openChapter('all')} />}
+      </section> : <>
+      {cat !== 'all' && <div className="view-head">
+        <h3>{categories.find(c => c.id === cat)?.[lang] ?? cat.slice(7)}</h3>
+        <button className="btn primary" onClick={() => setShowForm(!showForm)}>
+          {showForm ? t('cancel') : '+ ' + t('addTask')}
+        </button>
+      </div>}
+      {cat !== 'all' && !cat.startsWith('custom:') && !showForm &&
+        <Templates key={cat} chapter={cat} onAdded={() => openChapter(cat)} />}
+      {showForm && cat !== 'all' && <TaskForm key={cat} defaultCategory={cat} fixed onDone={saved => {
+        openChapter(saved?.category ?? cat)
+        if (saved) setToast('✓ ' + saved.title)
+      }} />}
+      {!!total && <>
       <datalist id="task-assignees">
         {Array.from(names).map(name => name && <option key={name} value={name} />)}
       </datalist>
@@ -163,7 +214,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         <button
           role="tab"
           className={`cat-tab all ${cat === 'all' ? 'active' : ''}`}
-          onClick={() => setCat('all')}
+          onClick={() => openChapter('all')}
           aria-selected={cat === 'all'}
         >
           <span className="ct-icon">✦</span>
@@ -178,11 +229,9 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
               key={c.id}
               role="tab"
               className={`cat-tab ${cat === c.id ? 'active' : ''}`}
-              style={{ ['--sec' as string]: c.color }}
-              onClick={() => setCat(c.id)}
+              onClick={() => openChapter(c.id)}
               aria-selected={cat === c.id}
             >
-              <span className="ct-icon">{c.icon}</span>
               <span className="ct-name">{lang === 'de' ? c.de : c.en}</span>
               <span className="ct-count">
                 {cd}/{cs.length}
@@ -203,20 +252,6 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           <div className="progress-fill" style={{ width: `${pct}%` }} />
         </div>
       </div>
-
-      {showForm && (
-        <TaskForm
-          onDone={saved => {
-            setShowForm(false)
-            if (saved) {
-              reset()
-              setCat(saved.category)
-              setToast('✓ ' + saved.title)
-            }
-          }}
-          defaultCategory={cat === 'all' ? undefined : cat}
-        />
-      )}
 
       {rows.length === 0 ? (
         <div className="card list">
@@ -265,6 +300,8 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </div>
       )}
 
+      </>}
+      </>}
       {toast && <div className="toast" role="status">{toast}</div>}
 
       <button
@@ -485,7 +522,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
   )
 }
 
-export function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
+export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
   const { t, dispatch, userName } = useStore()
   const [title, setTitle] = useState('')
   const { category, categoryField } = useCategoryField(defaultCategory ?? 'sonstiges')
@@ -520,7 +557,7 @@ export function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { categ
 
   return (
     <form className="card form" onSubmit={e => { e.preventDefault(); save() }}>
-      <h3 className="form-title">+ {t('addTask')}</h3>
+      <h3 className="form-title">{t('addTask')}</h3>
       <label className="field">
         <span>{t('title')}</span>
         <input
@@ -530,7 +567,7 @@ export function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { categ
         />
       </label>
       <div className="field-row">
-        {categoryField}
+        {!fixed && categoryField}
         <label className="field">
           <span>{t('timeline')} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
@@ -593,7 +630,7 @@ function useCategoryField(initial: CategoryId) {
   const match = categories.find(c => c[lang].toLowerCase() === clean.toLowerCase())
   const category: CategoryId | undefined = choice !== 'new' ? choice
     : clean ? match?.id ?? `custom:${clean}` : undefined
-  const label = lang === 'de' ? 'Neue Kategorie' : 'New category'
+  const label = lang === 'de' ? 'Neues Kapitel' : 'New chapter'
   const categoryField = <div className="field">
     <label className="field">
       <span>{t('category')}</span>

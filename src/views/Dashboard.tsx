@@ -91,7 +91,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
         <h3>{t('tasks')}</h3>
         {!tasks.length && <div className="card">
           <p>{de ? 'Beginnt mit einer Checkliste oder eigenen Aufgaben.' : 'Start with a checklist or add your own tasks.'}</p>
-          <button className="btn sm primary" onClick={() => navigate('tasks')}>{t('addTask')}</button>
+          <button className="btn sm primary" onClick={() => navigate('tasks')}>{de ? 'Kapitel wählen' : 'Choose a chapter'}</button>
         </div>}
         <div className="cat-list">
           {categoriesFor(tasks).map(c => {

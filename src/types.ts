@@ -38,6 +38,7 @@ export interface Task {
   notes?: string
   status: TaskStatus
   category: CategoryId
+  timelineDay?: 'eve' | 'am-tag' | 'hidden'
   time?: string
   assignee?: string
   dueDate?: string // ISO yyyy-mm-dd
@@ -78,10 +79,12 @@ export interface Guest {
   updatedBy: string
 }
 
+export type Point = { x: number; y: number }
+
 export interface Settings {
   coupleNames: string
   weddingDate?: string // ISO
-  hall?: { width: number; depth: number }
+  hall?: { width: number; depth: number; outline?: Point[] }
   venue?: string
   totalBudget?: number
   currency: string
@@ -90,7 +93,7 @@ export interface Settings {
 export interface SeatingTable {
   id: string
   name: string
-  position?: { x: number; y: number } // relative to the available floor
+  position?: Point // relative to the available floor
   capacity: number // number of seats (people)
   guestIds: string[] // ordered list of seated guest ids
   updatedAt: number

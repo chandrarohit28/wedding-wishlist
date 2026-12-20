@@ -387,7 +387,7 @@ function TableCard({
         />
       </div>
 
-      {seated === 0 && <div className="seat-table-empty">—</div>}
+      <AssignGuests table={table} tables={poolOptions} free={free} onMove={onMove} />
       {seated > 0 && (
         <div className="seat-chips">
           {table.guestIds.map((id) => (
@@ -418,6 +418,55 @@ function TableCard({
       {editing && <TableEditor table={table} onUpdate={onCommit} onCancel={onEdit} />}
     </div>
   )
+}
+
+function AssignGuests({ table, tables, free, onMove }: {
+  table: SeatingTable
+  tables: SeatingTable[]
+  free: number
+  onMove: (id: string, to: string) => void
+}) {
+  const { data, lang, t } = useStore()
+  const de = lang === 'de'
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const [includeSeated, setIncludeSeated] = useState(false)
+  const assignments = new Map(tables.flatMap(tb => tb.guestIds.map(id => [id, tb.name] as const)))
+  const candidates = open ? seatableGuests(data.guests)
+    .filter(g => !table.guestIds.includes(g.id) && (includeSeated || !assignments.has(g.id)) &&
+      g.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => Number(partySize(a) > free) - Number(partySize(b) > free) ||
+      Number(assignments.has(a.id)) - Number(assignments.has(b.id)) ||
+      partySize(b) - partySize(a) || a.name.localeCompare(b.name)) : []
+  return <div className="assign">
+    <button className="btn sm" aria-expanded={open} disabled={free <= 0}
+      onClick={() => setOpen(!open)}>
+      {free <= 0 ? (de ? 'Tisch voll' : 'Table full') :
+        open ? t('cancel') : (de ? '+ Gäste zuweisen' : '+ Assign guests')}
+    </button>
+    {open && free > 0 && <>
+      <input type="search" className="search" aria-label={t('search') + ' · ' + table.name}
+        placeholder={t('search')} value={query} onChange={e => setQuery(e.target.value)} />
+      <label><input type="checkbox" checked={includeSeated} onChange={e => setIncludeSeated(e.target.checked)} />
+        {de ? ' Auch andere Tische anzeigen' : ' Include guests at other tables'}</label>
+      <div className="candidates">
+        {!candidates.length && <p>{de ? 'Keine passenden Gäste. Namen unter Gäste hinzufügen.' : 'No matches. Add names in Guests.'}</p>}
+        {candidates.map(g => {
+          const from = assignments.get(g.id)
+          const size = partySize(g)
+          return <button key={g.id} disabled={size > free} onClick={() => {
+            onMove(g.id, table.id)
+            setQuery('')
+            if (size === free) setOpen(false)
+          }}>
+            <span>{g.name}{size > 1 && ' +' + (size - 1)}{from && ' · ' + from}</span>
+            <b>{size > free ? (de ? 'Zu wenig Platz' : 'Too large') :
+              from ? (de ? 'Verschieben' : 'Move here') : (de ? 'Platzieren' : 'Seat here')}</b>
+          </button>
+        })}
+      </div>
+    </>}
+  </div>
 }
 
 // Seat picker: "move to …" row shown under the active guest

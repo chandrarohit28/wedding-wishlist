@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Pencil } from 'lucide-react'
+import { Pencil, Unlink } from 'lucide-react'
 import { useStore } from '../store'
+import type { Task } from '../types'
+import { categoriesFor } from '../seed'
 import { fmtDate } from '../time'
 import { TaskEditor, TaskForm } from './Tasks'
 import Templates from './Templates'
@@ -16,15 +18,23 @@ export default function Timeline() {
     { id: 'am-tag', title: de ? 'Hochzeitstag' : 'Wedding day', date },
   ] as const
 
+  function dayFor(task: Task) {
+    return task.timelineDay ?? days.find(day => day.id === task.category)?.id ??
+      days.find(day => day.date && day.date === task.dueDate)?.id
+  }
+  function link(task: Task, timelineDay: Task['timelineDay']) {
+    dispatch({ type: 'updateTask', user: userName ?? '?', task: { ...task, timelineDay } })
+    setEditing('')
+  }
+  const chapters = categoriesFor(data.tasks)
   return <div className="view">
     <h2 className="view-title">{t('timeline')}</h2>
     <p className="view-sub">{de
-      ? 'Aufgaben aus den beiden Tageskategorien und weitere Aufgaben mit passendem Datum. Änderungen erscheinen auch unter Aufgaben.'
-      : 'Includes both day categories and other tasks due on these dates. Changes also appear in Tasks.'}</p>
+      ? 'Verknüpft bestehende Aufgaben oder plant neue. Änderungen werden unter Aufgaben übernommen. Beim Lösen der Verknüpfung bleibt die Aufgabe erhalten.'
+      : 'Link a task or add a new one. Edits appear in Tasks, and unlinking keeps the original task.'}</p>
     <div className="days">
       {days.map(day => {
-        const items = data.tasks.filter(task => task.category === day.id ||
-          (day.date && task.dueDate === day.date && !days.some(d => d.id === task.category)))
+        const items = data.tasks.filter(task => dayFor(task) === day.id)
           .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
         return <section className="card" key={day.id}>
           <div className="day-head">
@@ -33,7 +43,27 @@ export default function Timeline() {
           </div>
           <h3>{day.title}</h3>
           <button className="btn primary" onClick={() => setAdding(day.id)}>+ {t('addTask')}</button>
-          {adding === day.id && <TaskForm defaultCategory={day.id} onDone={() => setAdding('')} />}
+          <label className="field link-task">
+            <span>{de ? 'Vorhandene Aufgabe verknüpfen' : 'Link existing task'}</span>
+            <select value="" onChange={e => {
+              const task = data.tasks.find(task => task.id === e.target.value)
+              if (task) link(task, day.id)
+            }}>
+              <option value="" disabled>{de ? 'Aus Aufgaben wählen' : 'Choose from Tasks'}</option>
+              {chapters.map(c => {
+                const options = data.tasks.filter(task => task.category === c.id && dayFor(task) !== day.id)
+                return !!options.length && <optgroup key={c.id} label={c[lang]}>
+                  {options.map(task => {
+                    const previous = days.find(d => d.id === dayFor(task))
+                    return <option key={task.id} value={task.id}>{task.title}
+                      {previous && (de ? ' · verschieben von ' : ' · move from ') + previous.title}
+                    </option>
+                  })}
+                </optgroup>
+              })}
+            </select>
+          </label>
+          {adding === day.id && <TaskForm fixed defaultCategory={day.id} onDone={() => setAdding('')} />}
           <Templates day={day.id} />
           {!items.length && <p className="view-sub">{t('noItems')}</p>}
           {items.map(item => editing === item.id
@@ -46,6 +76,9 @@ export default function Timeline() {
                 <span><b>{item.time} {item.assignee}</b>{item.title}<small>{item.notes}</small></span>
               </label>
               <button className="btn sm" aria-label={t('edit') + ' · ' + item.title} onClick={() => setEditing(item.id)}><Pencil size={15} /></button>
+              <button className="btn sm" title={de ? 'Nur aus dem Ablauf entfernen' : 'Remove from timeline only'}
+                aria-label={(de ? 'Verknüpfung lösen' : 'Unlink') + ' · ' + item.title}
+                onClick={() => link(item, 'hidden')}><Unlink size={15}/></button>
             </div>)}
         </section>
       })}

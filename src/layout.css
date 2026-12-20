@@ -55,7 +55,6 @@ button:focus-visible, .field :focus-visible { outline:3px solid #ca764e; outline
 .welcome .app-header {border:0; position:static; padding-block:24px}
 .welcome-panel {display:grid; grid-template-columns:1fr 1fr; margin:12px 18px; border-radius:26px;
   overflow:hidden; background:var(--card); box-shadow:0 12px 48px #45361f0d; border:1px solid var(--line)}
-.scene {background:#f9e6d3 url('/estate.svg') no-repeat bottom right; background-size:100% auto}
 .intro {padding:clamp(32px,4vw,60px); min-height:620px}
 .eyebrow {color:#893e2d; text-transform:uppercase; font-weight:750; font-size:12px; letter-spacing:.16em}
 .scene h2 {font:450 clamp(42px,5.4vw,68px)/1.04 var(--font-display); margin:18px 0; letter-spacing:-.04em}
@@ -77,8 +76,7 @@ dialog .setup {padding:0}
 .backup-controls {border-top:1px solid var(--line); margin:20px 0 0}
 body:has(dialog[open]) {overflow:hidden}
 
-.wedding {border-radius:22px; padding:36px 48% 36px 38px; min-height:220px; background-size:51% auto;
-  background-image:linear-gradient(90deg,#f9e6d3 49%,transparent 65%),url('/estate.svg'); background-size:100% 100%,51% auto}
+.wedding {padding:36px 45% 36px 38px}
 .wedding h2 {font-size:clamp(34px,4vw,54px); margin:10px 0 14px}
 .wedding button {font-size:15px; font-weight:650; padding:5px 0}
 .metrics, .overview-lists {display:grid; gap:16px; grid-template-columns:repeat(3,minmax(0,1fr)); margin:18px 0}
@@ -114,7 +112,6 @@ body:has(dialog[open]) {overflow:hidden}
   .welcome-panel {grid-template-columns:1fr; max-width:550px; margin:0 auto}
   .welcome {padding-inline:14px}
   .welcome .app-header {padding:15px 3px; max-width:550px; margin:auto}
-  .intro, .wedding {min-height:150px; padding:22px 40% 22px 20px; background-image:linear-gradient(90deg,#f9e6d3 40%,transparent 70%),url('/estate.svg'); background-size:100% 100%,60% auto}
   .intro h2, .wedding h2 {font-size:34px; margin:8px 0}
   .intro p {display:none}
   .setup {padding:22px}

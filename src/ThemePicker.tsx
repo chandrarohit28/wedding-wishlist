@@ -9,7 +9,7 @@ export default function ThemePicker() {
       const saved = localStorage.getItem('wedding-theme')
       if (saved === 'garden' || saved === 'cherry') return saved
     } catch { /* Optional preference */ }
-    return 'electric'
+    return 'chateau'
   })
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -18,8 +18,8 @@ export default function ThemePicker() {
   return <label className="theme-picker" title="Design">
     <Palette size={19} />
     <select aria-label="Design" value={theme} onChange={e => setTheme(e.target.value)}>
-      <option value="electric">Electric</option>
-      <option value="cherry">{lang === 'de' ? 'Kirschrot' : 'Cherry'}</option>
+      <option value="chateau">Château</option>
+      <option value="cherry">{lang === 'de' ? 'Rosé' : 'Rose'}</option>
       <option value="garden">{lang === 'de' ? 'Garten' : 'Garden'}</option>
     </select>
   </label>

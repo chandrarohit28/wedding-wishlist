@@ -1,3 +1,4 @@
+import { validOutline } from './floor'
 import { CATEGORIES, buildSeedData } from './seed'
 import { TASK_STATUSES, type AppData, type SeatingTable, type Task } from './types'
 
@@ -116,6 +117,7 @@ export function parsePlan(raw: string): AppData {
       (typeof t.category === 'string' && /^custom:.{1,40}$/.test(t.category) && t.category.slice(7).trim())))
     check(TASK_STATUSES.includes(t.status) || (t.status == null && 'done' in t && typeof t.done === 'boolean'))
     check(strings(t.assignee, t.notes, t.completedBy) && date(t.dueDate))
+    check(t.timelineDay === undefined || ['eve', 'am-tag', 'hidden'].includes(t.timelineDay))
     check(t.time === undefined || (typeof t.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)))
     check(t.completedAt === undefined || Number.isFinite(t.completedAt))
     check(t.important === undefined || typeof t.important === 'boolean')
@@ -145,6 +147,7 @@ export function parsePlan(raw: string): AppData {
   if (s !== undefined) {
     check(typeof s.coupleNames === 'string' && typeof s.currency === 'string')
     if (s.hall !== undefined) {
+      check(s.hall.outline === undefined || validOutline(s.hall.outline))
       check([s.hall.width, s.hall.depth].every(n => Number.isFinite(n) && n >= 3 && n <= 100))
     }
     check(date(s.weddingDate) && strings(s.venue) && money(s.totalBudget))
