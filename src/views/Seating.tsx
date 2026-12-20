@@ -7,7 +7,7 @@ import { useSort } from './Sort'
 import { standard } from './Furniture'
 import type { Footprint, SeatingTable } from '../types'
 import {
-  assignMap,
+  assignMap, changeSeats, seatLayout, type SeatAddress,
   placeGuests,
   partySizes,
   partySize,
@@ -36,15 +36,39 @@ export default function Seating() {
   const [hall, setHall] = useState(false)
   const [created,setCreated] = useState('')
   const sort = useSort<SeatingTable>({
-    name:[t('tableName'),tb=>tb.name], shape:[lang==='de'?'Form':'Shape',tb=>tb.footprint?.shape ?? 'round'],
+    name:[t('tableName'),tb=>tb.name],
     capacity:[t('tableSize'),tb=>tb.capacity],free:[t('freeSeats'),tb=>freeSeats(tb,sizes)],
-    occupied:[lang==='de'?'Belegt':'Occupied',tb=>occupiedSeats(tb,sizes)],
   },'name')
   const [includeWaiting,setIncludeWaiting] = useState(false)
   const [allowGrowth, setAllowGrowth] = useState(false)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
   const [activeGuest, setActiveGuest] = useState<{ tableId: string | null; guestId: string } | null>(null)
+  const [picked,setPicked]=useState<SeatAddress|null>(null)
+  const dragging=useRef<SeatAddress|null>(null)
+  function transfer(from:SeatAddress,to:SeatAddress) {
+    setPicked(null)
+    setActiveGuest(null)
+    if(from.tableId===to.tableId && from.index===to.index) return
+    const next=changeSeats(tables,sizes,from,to,user)
+    if(next===tables) return toastFor(lang==='de'?'Nicht genug Platz für die Gruppe':'Not enough room for the whole party')
+    const label=(s:SeatAddress)=>tables.find(t=>t.id===s.tableId)?.name+' · '+(s.index+1)
+    save(next,label(from)+' ↔ '+label(to))
+  }
+  const seats:SeatActions={
+    picked,
+    start(from){dragging.current=from},
+    drop(to){
+      if(dragging.current) transfer(dragging.current,to)
+      dragging.current=null
+    },
+    pick(address,id){
+      if(picked) return transfer(picked,address)
+      if(!id) return
+      setPicked(address)
+      setActiveGuest({tableId:address.tableId,guestId:id})
+    }
+  }
   const [toast, setToast] = useState<string | null>(null)
 
   const knownGuests = useMemo(
@@ -74,6 +98,8 @@ export default function Seating() {
   }
 
   function save(tablesNext: SeatingTable[], logMsg: string) {
+    setPicked(null)
+    setActiveGuest(null)
     dispatch({ type: 'setSeatingTables', tables: tablesNext, user, message: logMsg })
   }
 
@@ -199,7 +225,7 @@ export default function Seating() {
 
       <div className="choices">
         <button className="chip" aria-pressed={!hall} onClick={() => setHall(false)}>{lang === 'de' ? 'Gäste & Tische' : 'Guests & tables'}</button>
-        <button className="chip" aria-pressed={hall} onClick={() => { setEditing(null); setCreated(''); setHall(true) }}>{lang === 'de' ? 'Saalplan' : 'Floor plan'}</button>
+        <button className="chip" aria-pressed={hall} onClick={() => { setEditing(null); setCreated(''); setPicked(null); setActiveGuest(null); setHall(true) }}>{lang === 'de' ? 'Saalplan' : 'Floor plan'}</button>
       </div>
       {!hall && editable && <>
       <div className="card seat-progress-card">
@@ -272,6 +298,9 @@ export default function Seating() {
         </div>
         <AssignGuests expanded table={table} tables={tables} free={freeSeats(table, sizes)} onMove={place} />
       </>} /> : <>
+      {!!tables.length && editable && <p className="seat-hint">{lang==='de'
+        ? 'Plätze ziehen oder zwei Plätze antippen, um zu tauschen. Begleitungen bleiben am selben Tisch.'
+        : 'Drag a guest or tap two seats to move or swap. Companions move between tables together.'}</p>}
       {!!tables.length && sort.control}
       <div className="seat-tables">
         {tables.length === 0 && (
@@ -292,9 +321,9 @@ export default function Seating() {
               editing={editing === tb.id}
               activeGuest={activeGuest?.tableId === tb.id ? activeGuest.guestId : null}
               onEdit={() => setEditing((cur) => (cur === tb.id ? null : tb.id))}
-              onSelectGuest={(guestId) => setActiveGuest({ tableId: tb.id, guestId })}
+              seats={seats}
               onMove={(guestId, to) => place(guestId, to)}
-              onClosePicker={() => setActiveGuest(null)}
+              onClosePicker={() => {setPicked(null);setActiveGuest(null)}}
               onCommit={updateTable}
               onDelete={() => removeTable(tb.id)}
             />
@@ -317,11 +346,12 @@ export default function Seating() {
                 <button
                   key={g.id}
                   className={`seat-chip ${activeGuest?.tableId === null && activeGuest?.guestId === g.id ? 'active' : ''}`}
-                  onClick={() =>
+                  onClick={() => {
+                    setPicked(null)
                     activeGuest?.tableId === null && activeGuest.guestId === g.id
                       ? setActiveGuest(null)
                       : setActiveGuest({ tableId: null, guestId: g.id })
-                  }
+                  }}
                 >
                   <span className="seat-chip-avatar">{initialsOf(g.name)}</span>
                   {guestLabel(g.id)}
@@ -354,6 +384,13 @@ export default function Seating() {
 // Table card and inline assignment controls
 // ---------------------------------------------------------------------------
 
+type SeatActions = {
+  picked: SeatAddress|null
+  start: (from:SeatAddress|null)=>void
+  drop: (to:SeatAddress)=>void
+  pick: (at:SeatAddress,id?:string)=>void
+}
+
 function TableCard({
   table,
   created,
@@ -363,7 +400,7 @@ function TableCard({
   editing,
   activeGuest,
   onEdit,
-  onSelectGuest,
+  seats,
   onMove,
   onClosePicker,
   onCommit,
@@ -377,7 +414,7 @@ function TableCard({
   editing: boolean
   activeGuest: string | null
   onEdit: () => void
-  onSelectGuest: (guestId: string) => void
+  seats: SeatActions
   onMove: (guestId: string, toTableId: string | null) => void
   onClosePicker: () => void
   onCommit: (t: SeatingTable) => void
@@ -411,7 +448,7 @@ function TableCard({
           <button className="btn sm danger" aria-label={t('deleteTable') + ' · ' + table.name} onClick={onDelete}><Trash2 size={16} aria-hidden /></button>
         </div>}
       </div>
-      <PlaceSettings table={table} sizes={sizes} selected={activeGuest} onPick={editable ? onSelectGuest : undefined} />
+      <PlaceSettings table={table} sizes={sizes} actions={editable ? seats : undefined} />
       {editable && <AssignGuests expanded={created} table={table} tables={poolOptions} free={free} onMove={onMove} />}
 
       {activeGuest && (
@@ -532,7 +569,6 @@ function SeatPicker({
       <span className="seat-picker-name">{name}</span>
       <select
         className="seat-picker-select"
-        autoFocus
         aria-label={`${guestName} · ${t('table')}`}
         value={current ? current.id : ''}
         onChange={(e) => {
@@ -563,13 +599,14 @@ function SeatPicker({
 // Number seats clockwise from the head of the table
 // ---------------------------------------------------------------------------
 
-function PlaceSettings({table,sizes,selected,onPick}:{
-  table: SeatingTable; sizes: Map<string,number>; selected: string|null; onPick?: (id:string)=>void
+function PlaceSettings({table,sizes,actions}:{
+  table: SeatingTable; sizes: Map<string,number>; actions?: SeatActions
 }) {
   const {data,lang}=useStore()
   const names = new Map(data.guests.map(g=>[g.id,g]))
-  const places = table.guestIds.flatMap(id=>Array.from({length:sizes.get(id) ?? 1},(_,i)=>({id,i})))
-  const n = Math.max(Math.min(60,table.capacity),places.length)
+  const touch=useRef<{x:number;y:number;target:HTMLElement|null;dragged:boolean}|null>(null)
+  const places=seatLayout(table,sizes)
+  const n=places.length
   const shape = table.footprint?.shape ?? 'round'
   const round = shape === 'round' || shape === 'oval'
   const ends = shape !== 'rectangle' && n >= 4 ? 1 : 0
@@ -579,10 +616,67 @@ function PlaceSettings({table,sizes,selected,onPick}:{
     const seat = places[index]
     const g = seat && names.get(seat.id)
     const extras = g?.plusOne ?? 0
-    return <button key={index} className={'place' + (g?' occupied':'') + (g?.id===selected?' selected':'')}
-      disabled={!g || !onPick} onClick={()=>onPick?.(seat.id)}>
+    const address={tableId:table.id,index}
+    const selected=actions?.picked?.tableId===table.id && actions.picked.index===index
+    return <button key={index} data-seat={index} data-table={table.id}
+      className={'place' + (g?' occupied':'') + (selected?' selected':'')}
+      title={g?.family} aria-label={[table.name, (lang==='de'?'Platz ':'Seat ')+(index+1),g?.name ?? (lang==='de'?'Frei':'Free'),g?.family].filter(Boolean).join(' · ')}
+      disabled={!actions} aria-pressed={selected} draggable={!!actions && !!g}
+      onClick={()=>{
+        if(!touch.current?.dragged) actions?.pick(address,g?.id)
+        touch.current=null
+      }}
+      onPointerDown={e=>{
+        touch.current=null
+        if(!actions || !g || e.pointerType==='mouse' || !e.isPrimary) return
+        touch.current={x:e.clientX,y:e.clientY,target:null,dragged:false}
+        e.currentTarget.setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={e=>{
+        const state=touch.current
+        if(!state || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+        if(!state.dragged && Math.hypot(e.clientX-state.x,e.clientY-state.y)<7) return
+        state.dragged=true
+        e.currentTarget.classList.add('lifting')
+        const next=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>('.place') ?? null
+        state.target?.classList.remove('landing')
+        state.target=next
+        next?.classList.add('landing')
+        if(e.clientY<105 || e.clientY>window.innerHeight-105)
+          window.scrollBy(0,e.clientY<105?-14:14)
+      }}
+      onPointerUp={e=>{
+        const state=touch.current
+        if(!state) return
+        state.target?.classList.remove('landing')
+        e.currentTarget.classList.remove('lifting')
+        const dest=state.target?.dataset
+        if(state.dragged && dest?.table && dest.seat){
+          actions?.start(address)
+          actions?.drop({tableId:dest.table,index:Number(dest.seat)})
+        }
+      }}
+      onPointerCancel={e=>{
+        touch.current?.target?.classList.remove('landing')
+        e.currentTarget.classList.remove('lifting')
+        touch.current=null
+      }}
+      onDragStart={e=>{
+        if(!g || !actions || touch.current) return e.preventDefault()
+        e.dataTransfer.effectAllowed='move'
+        e.dataTransfer.setData('text/plain',g.name)
+        actions.start(address)
+      }}
+      onDragEnd={()=>actions?.start(null)}
+      onDragOver={e=>{e.preventDefault(); e.currentTarget.classList.add('landing')}}
+      onDragLeave={e=>e.currentTarget.classList.remove('landing')}
+      onDrop={e=>{
+        e.preventDefault()
+        e.currentTarget.classList.remove('landing')
+        actions?.drop(address)
+      }}>
       <small>{index+1}</small>
-      {g ? <span>{seat.i ? '+'+seat.i+' · '+g.name : g.name+(extras?' +'+extras:'')}
+      {g ? <span>{seat?.i ? '+'+seat.i+' · '+g.name : g.name+(extras?' +'+extras:'')}
         {g.family && <em>{g.family}</em>}</span> : (lang==='de'?'Frei':'Free')}
     </button>
   }
@@ -590,7 +684,7 @@ function PlaceSettings({table,sizes,selected,onPick}:{
     {!!ends && <div className="end-place">{place(0)}</div>}
     <div className="side-places">{Array.from({length:left},(_,i)=>place(n-1-i))}</div>
     <div className={'table-surface'+(round?' curved':'')}><strong>{table.name}</strong>
-      <small>{places.length} / {table.capacity}</small>
+      <small>{occupiedSeats(table,sizes)} / {table.capacity}</small>
     </div>
     <div className="side-places">{Array.from({length:right},(_,i)=>place(ends+i))}</div>
     {!!ends && <div className="end-place">{place(ends+right)}</div>}

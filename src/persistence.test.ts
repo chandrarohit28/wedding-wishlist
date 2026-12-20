@@ -97,6 +97,14 @@ describe('Planner storage', () => {
     expect(savePlan(null, JSON.stringify(plan))).toBe('unavailable')
   })
 
+  it('keeps neighbouring seats fixed when a guest declines',()=>{
+    const second={...guest,id:'b',name:'Bea'}
+    const data={...plan,guests:[guest,second],seatingTables:[{...plan.seatingTables[0],guestIds:['a','b']}]}
+    const next=reducer({...state,data},{type:'updateGuest',guest:{...guest,status:'declined'},user:'Alex'})
+    expect(next.data.seatingTables![0].seats?.slice(0,2)).toEqual([null,'0:b'])
+    expect(parsePlan(JSON.stringify(next.data),'submission').seatingTables).toEqual(next.data.seatingTables)
+  })
+
   it('unseats a declined guest immediately', () => {
     const next = reducer(state, { type: 'updateGuest', guest: { ...guest, status: 'declined' }, user: 'Sam' })
     expect(next.data.seatingTables?.[0].guestIds).toEqual([])

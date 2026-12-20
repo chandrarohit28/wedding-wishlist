@@ -101,6 +101,13 @@ describe('member permissions', () => {
     expect(() => edit({guests:'read',seating:'edit'},d => { d.settings.totalBudget = 10 })).toThrow()
   })
 
+  it('reserves numbered seat changes for seating editors',()=>{
+    const swap=(d:AppData)=>{d.seatingTables![0].seats=['1:g','0:g']}
+    const saved=edit({guests:'read',seating:'edit'},swap)
+    expect(saved.seatingTables![0].seats).toEqual(['1:g','0:g'])
+    expect(()=>edit({guests:'edit',seating:'read'},swap)).toThrow()
+  })
+
   it('accepts seat edits independently of roster edits', () => {
     const saved = edit({ guests: 'read', seating: 'edit' }, d => { d.seatingTables![0].guestIds = [] })
     expect(saved.seatingTables![0]).toMatchObject({ guestIds: [], updatedBy: 'Sam' })

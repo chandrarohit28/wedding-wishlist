@@ -72,6 +72,7 @@ export type GuestStatus = 'invited' | 'confirmed' | 'declined' | 'pending'
 
 export interface Guest {
   family?: string
+  child?: boolean
   id: string
   name: string
   plusOne?: number // 0/1/2
@@ -115,7 +116,8 @@ export interface SeatingTable {
   footprint?: Footprint
   position?: Point // relative to the available floor
   capacity: number // number of seats (people)
-  guestIds: string[] // ordered list of seated guest ids
+  guestIds: string[] // parties assigned to this table
+  seats?: (string | null)[] // clockwise place keys, including deliberate gaps
   updatedAt: number
   updatedBy: string
 }

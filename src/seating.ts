@@ -49,6 +49,71 @@ export function freeSeats(table: SeatingTable, sizes: Map<string, number>) {
   return Math.max(0, table.capacity - occupiedSeats(table, sizes))
 }
 
+export type SeatAddress = {tableId:string; index:number}
+
+// Keep existing place numbers after edits, then fill vacancies with new arrivals.
+// A companion has a distinct place but shares the lead guest's table assignment.
+export function seatLayout(table: SeatingTable, sizes: Map<string,number>) {
+  const people = new Map<string,{id:string;i:number}>()
+  for (const id of table.guestIds) {
+    for(let i=0;i<(sizes.get(id) ?? 1);i++) people.set(i+':'+id,{id,i})
+  }
+  const remaining = new Set(people.keys())
+  const n = Math.max(people.size,Math.min(60,table.capacity))
+  const slots = Array.from({length:n},(_,i)=>{
+    const key=table.seats?.[i]
+    return key && remaining.delete(key) ? key : null
+  })
+  const waiting=remaining.values()
+  return slots.map(key=>people.get(key ?? waiting.next().value ?? '') ?? null)
+}
+
+type Layout = ReturnType<typeof seatLayout>
+function withSeats(table:SeatingTable, layout:Layout) {
+  return {...table,seats:layout.map(p=>p ? p.i+':'+p.id : null)}
+}
+
+// Preserve gaps when someone leaves a table, including plans saved before numbered seats.
+export function reconcileSeats(table:SeatingTable, sizes:Map<string,number>, previous?:SeatingTable) {
+  if(!table.guestIds.length) {
+    const {seats: _unused,...empty}=table
+    return empty
+  }
+  const base=table.seats || !previous ? table : withSeats(table,seatLayout(previous,sizes))
+  return withSeats(table,seatLayout(base,sizes))
+}
+
+export function changeSeats(tables:SeatingTable[], sizes:Map<string,number>, from:SeatAddress, to:SeatAddress, user:string) {
+  const source=tables.find(t=>t.id===from.tableId)
+  const target=tables.find(t=>t.id===to.tableId)
+  if(!source || !target) return tables
+  const a=seatLayout(source,sizes)
+  const b=source===target ? a : seatLayout(target,sizes)
+  const guest=a[from.index], other=b[to.index]
+  if(!guest || other===undefined || guest===other) return tables
+  const now=Date.now()
+  if(source===target) {
+    a[from.index]=other
+    a[to.index]=guest
+    return tables.map(t=>t===source ? withSeats({...t,updatedBy:user,updatedAt:now},a) : t)
+  }
+  // Exchange entire parties across tables. Keep everyone else in place.
+  function exchange(table:SeatingTable, seats:Layout, index:number, incoming:Layout[number]) {
+    const leaving=seats[index]
+    const ids=table.guestIds.filter(id=>id!==leaving?.id)
+    const next=seats.map(p=>p?.id===leaving?.id ? null : p)
+    if(incoming) ids.push(incoming.id)
+    next[index]=incoming
+    const updated=withSeats({...table,guestIds:ids,updatedBy:user,updatedAt:now},next)
+    if(occupiedSeats(updated,sizes)>updated.capacity) return null
+    return withSeats(updated,seatLayout(updated,sizes))
+  }
+  const left=exchange(source,a,from.index,other)
+  const right=exchange(target,b,to.index,guest)
+  if(!left || !right) return tables
+  return tables.map(t=>t===source ? left : t===target ? right : t)
+}
+
 /** A pleasant round table size that fits N people. */
 export function suggestCapacity(count: number): number {
   const sizes = [4, 6, 8, 10, 12, 14, 16, 18, 20]

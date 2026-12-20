@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useStore } from '../store'
 import { TASK_STATUSES, type Task } from '../types'
-import { taskOrder } from '../planning'
 
 type Field<T> = [string, (item:T) => string | number | undefined]
 
@@ -36,13 +35,10 @@ export function useSort<T>(fields: Record<string, Field<T>>, initial: string, de
 export function useTaskSort(timeline=false) {
   const {lang,t}=useStore()
   return useSort<Task>({
-    ...(!timeline ? {smart: [lang==='de'?'Empfohlen':'Suggested', (x:Task)=>x.title] as Field<Task>} : {}),
-    time:[lang==='de'?'Uhrzeit':'Time',x=>x.time],
-    due:[t('dueDate'),x=>x.dueDate],
+    ...(timeline
+      ? {time:[lang==='de'?'Uhrzeit':'Time',(x:Task)=>x.time] as Field<Task>}
+      : {due:[t('dueDate'),(x:Task)=>x.dueDate] as Field<Task>}),
     status:[t('status'),x=>TASK_STATUSES.indexOf(x.status)],
     assignee:[t('assignee'),x=>x.assignee],
-    title:[t('title'),x=>x.title],
-    important:[t('important'),x=>x.important?0:1],
-    updated:[t('lastChanged'),x=>-x.updatedAt],
-  },timeline?'time':'smart', timeline?undefined:taskOrder)
+  },timeline?'time':'due')
 }

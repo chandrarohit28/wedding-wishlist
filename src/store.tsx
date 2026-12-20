@@ -1,3 +1,4 @@
+import { partySizes, reconcileSeats } from './seating'
 import { buildSeedData } from './seed'
 import { demo, demoPlan } from './demo'
 import { adminAccess, type Access } from './access'
@@ -184,10 +185,15 @@ export function reducer(state: State, action: Action): State {
         : { ...state, data }
     }
     case 'setSeatingTables': {
-      const previous = new Map(state.data.seatingTables?.map(t => [t.id, t.capacity]))
+      const previous = new Map(state.data.seatingTables?.map(t => [t.id, t]))
       if (action.tables.some(t => !Number.isInteger(t.capacity) || t.capacity < 1 ||
-          t.capacity > Math.max(60, previous.get(t.id) ?? 0))) return state
-      const data = { ...state.data, seatingTables: action.tables }
+          t.capacity > Math.max(60, previous.get(t.id)?.capacity ?? 0))) return state
+      const sizes=partySizes(state.data.guests)
+      const seatingTables=action.tables.map(table=>{
+        const prior=previous.get(table.id)
+        return table===prior ? table : reconcileSeats(table,sizes,prior)
+      })
+      const data = { ...state.data, seatingTables }
       return { ...state, data: log(data, user, action.message, 'seating') }
     }
     case 'updateSettings': {
@@ -205,8 +211,9 @@ export function reducer(state: State, action: Action): State {
 }
 
 function withoutGuest(data: AppData, id: string, user: string) {
+  const sizes=partySizes(data.guests)
   return (data.seatingTables ?? []).map(t => t.guestIds.includes(id)
-    ? { ...t, guestIds: t.guestIds.filter(g => g !== id), updatedAt: Date.now(), updatedBy: user }
+    ? reconcileSeats({ ...t, guestIds: t.guestIds.filter(g => g !== id), updatedAt: Date.now(), updatedBy: user },sizes,t)
     : t)
 }
 

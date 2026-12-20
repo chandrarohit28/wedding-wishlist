@@ -1,11 +1,11 @@
 import Templates from './Templates'
 import { BookOpen, ChevronRight, Plus } from 'lucide-react'
 import { uid } from '../seating'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useTaskSort } from './Sort'
 import './planning.css'
 import { useStore } from '../store'
-import { categoriesFor } from '../seed'
+import { categoriesFor, CATEGORY_IDS } from '../seed'
 import type { Task, TaskStatus, CategoryId } from '../types'
 import { TASK_STATUSES, STATUS_PROGRESS } from '../types'
 import { fmtDate, isOverdue, timeAgo } from '../time'
@@ -22,17 +22,17 @@ const STATUS_LABEL: Record<TaskStatus, 'stNotStarted' | 'stInProgress' | 'stHalf
   done: 'stDone',
 }
 
-type Filter = 'all' | 'open' | 'done' | 'overdue' | 'important' | 'unassigned'
+type Filter = 'all' | 'open' | 'done' | 'overdue' | 'important' | 'unassigned' | 'mine'
 
 export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const { data, t, lang, dispatch, userName } = useStore()
-  const categories = useMemo(() => categoriesFor(data.tasks), [data.tasks])
+  const categories = useMemo(() => categoriesFor(data.tasks,data.sections), [data.tasks,data.sections])
   const [cat, setCat] = useState<CategoryId | 'all'>('all')
   const [filter, setFilter] = useState<Filter>('all')
-  const [onlyMine, setOnlyMine] = useState(false)
   const [query, setQuery] = useState('')
   const [chooser, setChooser] = useState(data.tasks.length === 0)
   const [custom, setCustom] = useState('')
+  const ideas=useRef<HTMLDialogElement>(null)
   const [starter, setStarter] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const de = lang === 'de'
@@ -53,12 +53,12 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     if (!showForm && cat !== 'all' && !categories.some(c => c.id === cat)) setCat('all')
   }, [cat, categories, showForm])
 
-  // Deep-link from the dashboard: open the matching category tab at the top.
+  // Open the chapter requested from the dashboard.
   useEffect(() => {
     if (!focus) return
+    setChooser(false)
     setCat(focus.category)
     setFilter('all')
-    setOnlyMine(false)
     setQuery('')
     setEditingId(null)
     window.scrollTo({ top: 0 })
@@ -85,7 +85,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     if (filter === 'overdue' && (x.status === 'done' || !isOverdue(x.dueDate))) return false
     if (filter === 'important' && !x.important) return false
     if (filter === 'unassigned' && x.assignee) return false
-    if (onlyMine && x.assignee?.trim().toLowerCase() !== userName?.trim().toLowerCase()) return false
+    if (filter==='mine' && x.assignee?.trim().toLowerCase() !== userName?.trim().toLowerCase()) return false
     if (query) {
       const q = query.trim().toLowerCase()
       if (
@@ -118,31 +118,46 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
 
   // Weighted overall progress: half-done counts half, in-progress a quarter.
   const total = data.tasks.length
-  const doneCount = data.tasks.filter((x) => x.status === 'done').length
-  const pct = total ? Math.round((data.tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) / total) * 100) : 0
+  const chapterTasks=data.tasks.filter(x=>cat==='all' || x.category===cat)
+  const doneCount=chapterTasks.filter(x=>x.status==='done').length
+  const pct=chapterTasks.length ? Math.round(chapterTasks.reduce((s,x)=>s+STATUS_PROGRESS[x.status],0)*100/chapterTasks.length) : 0
+  const chapter=categories.find(c=>c.id===cat)?.[lang] ?? cat.slice(7)
+  const choosing=chooser || (!total && cat==='all')
   const names = new Set([userName, ...data.tasks.map(task => task.assignee)])
   const filters: Record<Filter, string> = {
-    all: t('all'), open: t('open'), overdue: t('overdueTasks'), important: t('important'),
+    all: t('all'), mine:t('mine'), open: t('open'), overdue: t('overdueTasks'), important: t('important'),
     unassigned: t('unassigned'), done: t('done'),
   }
   function reset() {
     setCat('all')
     setQuery('')
     setFilter('all')
-    setOnlyMine(false)
   }
   const showCatCol = cat === 'all'
 
   return (
     <div className="view">
-      <div className="view-head">
-        <h2 className="view-title">{t('tasks')}</h2>
-        {(!!total || (!chooser && cat !== 'all')) && <button className="btn" onClick={() => {
-          setChooser(!chooser)
-          setShowForm(false)
-        }}>{chooser ? (de ? 'Zurück' : 'Back') : (de ? 'Kapitel wählen' : 'Choose a chapter')}</button>}
+      <div className="view-head task-heading">
+        <h2 className="view-title">{!choosing && cat!=='all' ? chapter : t('tasks')}</h2>
+        {!choosing && cat!=='all' && !showForm &&
+          <button className="btn primary" onClick={()=>{setEditingId(null);setShowForm(true)}}>+ {t('addTask')}</button>}
+        <div className="task-tools">
+          {!choosing && cat!=='all' && !!total && <button className="btn sm" onClick={()=>openChapter('all')}>
+            {de?'Alle Aufgaben':'All tasks'}
+          </button>}
+          {(!!total || cat!=='all') && <button className="btn" onClick={()=>{
+            setChooser(!chooser)
+            setShowForm(false)
+            setEditingId(null)
+          }}>{choosing ? (de?'Zurück':'Back') : (de?'Kapitel wählen':'Choose a chapter')}</button>}
+          {!choosing && cat!=='all' && !showForm && <>
+            {CATEGORY_IDS.includes(cat) && <button className="btn" onClick={()=>ideas.current?.showModal()}>
+              {de?'Ideen':'Ideas'}
+            </button>}
+          </>}
+        </div>
       </div>
-      {(chooser || (!total && cat === 'all')) ? <section className="chapters">
+      {choosing ? <section className="chapters">
         <h3><BookOpen size={22} /> {de ? 'Wählt ein Kapitel' : 'Choose a chapter'}</h3>
         <p>{de ? 'Eigene Aufgaben schreiben oder Ideen auswählen.' : 'Write your own tasks or pick a few ideas to get started.'}</p>
         <form className="choices" onSubmit={e => {
@@ -159,7 +174,8 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         <div className="chapter-grid">
           {categories.map((c, i) => <button key={c.id} onClick={() => openChapter(c.id)}>
             <small aria-hidden>{String(i + 1).padStart(2, '0')}</small>
-            {c[lang]} <ChevronRight size={16} />
+            <span>{c[lang]} <ChapterCount tasks={data.tasks.filter(task=>task.category===c.id)} /></span>
+            <ChevronRight size={16} />
           </button>)}
         </div>
         <button className="btn" aria-expanded={starter} onClick={() => setStarter(!starter)}>
@@ -167,24 +183,25 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </button>
         {starter && <Templates chapter="starter" onAdded={() => openChapter('all')} />}
       </section> : <>
-      {cat !== 'all' && <div className="view-head">
-        <h3>{categories.find(c => c.id === cat)?.[lang] ?? cat.slice(7)}</h3>
-        <button className="btn primary" onClick={() => setShowForm(!showForm)}>
-          {showForm ? t('cancel') : '+ ' + t('addTask')}
-        </button>
-      </div>}
-      {cat !== 'all' && !cat.startsWith('custom:') && !showForm &&
-        <Templates key={cat} chapter={cat} onAdded={() => openChapter(cat)} />}
+      {cat!=='all' && CATEGORY_IDS.includes(cat) && <dialog ref={ideas} className="chapter-ideas" aria-label={chapter}>
+        <div className="view-head"><h3>{chapter}</h3>
+          <button className="btn sm" onClick={()=>ideas.current?.close()}>{de?'Schließen':'Close'}</button>
+        </div>
+        <Templates key={cat} chapter={cat} onAdded={()=>{ideas.current?.close();openChapter(cat)}} />
+      </dialog>}
       {showForm && cat !== 'all' && <TaskForm key={cat} defaultCategory={cat} fixed onDone={saved => {
         openChapter(saved?.category ?? cat)
         if (saved) setToast('✓ ' + saved.title)
       }} />}
-      {!!total && <>
       <datalist id="task-assignees">
         {Array.from(names).map(name => name && <option key={name} value={name} />)}
       </datalist>
 
-      <div className="filter-bar">
+      {!showForm && !chapterTasks.length && <p className="empty">
+        {de?'Hier ist noch nichts geplant. Füge deine erste Aufgabe hinzu.':'This chapter is empty. Add your first task to get started.'}
+      </p>}
+      {!showForm && !!chapterTasks.length && <>
+      <div className="task-tools task-search">
         <input
           className="search"
           type="search"
@@ -193,53 +210,16 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="chips">
-          {(Object.keys(filters) as Filter[]).map(key => (
-            <Chip key={key} active={filter === key} onClick={() => setFilter(key)}>{filters[key]}</Chip>
-          ))}
-          {userName && <Chip className="mine-chip" active={onlyMine} onClick={() => setOnlyMine(!onlyMine)}>
-            {t('mine')}
-          </Chip>}
-        </div>
+        <select className="task-status-sort" aria-label={de?'Aufgaben filtern':'Filter tasks'}
+          value={filter} onChange={e=>setFilter(e.target.value as Filter)}>
+          {(Object.keys(filters) as Filter[]).map(key=><option key={key} value={key}>{filters[key]}</option>)}
+        </select>
       </div>
-
-      {/* Categories fixed on top: sticky tab strip, one tab per category */}
-      <div className="cat-tabs" role="tablist" aria-label={t('category')}>
-        <button
-          role="tab"
-          className={`cat-tab all ${cat === 'all' ? 'active' : ''}`}
-          onClick={() => openChapter('all')}
-          aria-selected={cat === 'all'}
-        >
-          <span className="ct-icon">✦</span>
-          <span className="ct-name">{t('all')}</span>
-          <span className="ct-count">{doneCount}/{total}</span>
-        </button>
-        {categories.filter(c => data.tasks.some(task => task.category === c.id)).map((c) => {
-          const cs = data.tasks.filter((x) => x.category === c.id)
-          const cd = cs.filter((x) => x.status === 'done').length
-          return (
-            <button
-              key={c.id}
-              role="tab"
-              className={`cat-tab ${cat === c.id ? 'active' : ''}`}
-              onClick={() => openChapter(c.id)}
-              aria-selected={cat === c.id}
-            >
-              <span className="ct-name">{lang === 'de' ? c.de : c.en}</span>
-              <span className="ct-count">
-                {cd}/{cs.length}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-
       {sort.control}
       <div className="task-progress">
         <div className="task-progress-head">
           <span>
-            {doneCount} {t('of')} {total} {t('done')}
+            {doneCount} {t('of')} {chapterTasks.length} {t('done')}
           </span>
           <b>{pct}%</b>
         </div>
@@ -251,7 +231,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
       {rows.length === 0 ? (
         <div className="card list">
           <div className="empty">
-            {t('noItems')} {total > 0 && <button type="button" className="btn" onClick={reset}>{t('all')}</button>}
+            {t('noItems')} {total > 0 && <button type="button" className="btn" onClick={()=>openChapter(cat)}>{t('all')}</button>}
           </div>
         </div>
       ) : (
@@ -598,27 +578,14 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
   )
 }
 
-function Chip({
-  active,
-  onClick,
-  children,
-  className,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <button aria-pressed={active} className={`chip ${className ?? ''} ${active ? 'active' : ''}`} onClick={onClick}>
-      {children}
-    </button>
-  )
+function ChapterCount({tasks}:{tasks:Task[]}) {
+  if(!tasks.length) return null
+  return <small aria-hidden>{tasks.filter(t=>t.status==='done').length}/{tasks.length}</small>
 }
 
 function useCategoryField(initial: CategoryId) {
   const { data, lang, t } = useStore()
-  const categories = categoriesFor(data.tasks)
+  const categories = categoriesFor(data.tasks,data.sections)
   const [choice, setChoice] = useState<CategoryId | 'new'>(initial)
   const [name, setName] = useState('')
   const clean = name.trim()

@@ -28,7 +28,7 @@ export default function Timeline() {
     dispatch({ type: 'updateTask', user: userName ?? '?', task: { ...task, timelineDay } })
     setEditing('')
   }
-  const chapters = categoriesFor(data.tasks)
+  const chapters = categoriesFor(data.tasks,data.sections)
   return <div className="view">
     <h2 className="view-title">{t('timeline')}</h2>
     <p className="view-sub">{de

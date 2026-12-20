@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  autoArrange,
+  autoArrange, changeSeats, seatLayout,
   assignMap,
   isSeatingComplete,
   moveGuest,
@@ -163,5 +163,29 @@ describe('seating plan logic', () => {
   it('computes the next free table number', () => {
     expect(nextTableNumber([], 'T')).toBe(1)
     expect(nextTableNumber(['T1', 'T2', 'T5'], 'T')).toBe(3)
+  })
+})
+
+describe('numbered seats',()=>{
+  const sizes=new Map([['a',1],['b',1],['c',2]])
+  const tables=[mk('x','T1',3,['a','b']),mk('y','T2',2,['c'])]
+  const at=(tableId:string,index:number)=>({tableId,index})
+  const arrangement=(rows:SeatingTable[])=>rows.map(t=>seatLayout(t,sizes).map(p=>p?.id ?? null))
+
+  it('moves into an exact gap and swaps without shifting neighbours',()=>{
+    const moved=changeSeats(tables,sizes,at('x',0),at('x',2),'Alex')
+    expect(arrangement(moved)[0]).toEqual([null,'b','a'])
+    const swapped=changeSeats(moved,sizes,at('x',2),at('x',1),'Alex')
+    expect(arrangement(swapped)[0]).toEqual([null,'a','b'])
+    expect(arrangement(tables)[0]).toEqual(['a','b',null])
+  })
+
+  it('keeps companions together across tables, refusing a swap without capacity',()=>{
+    const full=[{...tables[0],capacity:2},tables[1]]
+    expect(changeSeats(full,sizes,at('x',0),at('y',1),'Alex')).toBe(full)
+    const exchanged=changeSeats(tables,sizes,at('x',0),at('y',1),'Alex')
+    expect(arrangement(exchanged)).toEqual([['c','b','c'],[null,'a']])
+    expect(seatLayout(exchanged[0],sizes)[0]).toEqual({id:'c',i:1})
+    expect(arrangement(changeSeats(exchanged,sizes,at('x',1),at('y',0),'Alex'))).toEqual([['c',null,'c'],['b','a']])
   })
 })

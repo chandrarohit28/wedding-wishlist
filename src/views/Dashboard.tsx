@@ -94,7 +94,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
           <button className="btn sm primary" onClick={() => navigate('tasks')}>{de ? 'Kapitel wählen' : 'Choose a chapter'}</button>
         </div>}
         <div className="cat-list">
-          {categoriesFor(tasks).map(c => {
+          {categoriesFor(tasks,data.sections).map(c => {
             const cs = tasks.filter(x => x.category === c.id)
             if (!cs.length) return null
             return <button className="cat-row" key={c.id} onClick={() => onOpenCategory(c.id)}>

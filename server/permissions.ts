@@ -1,6 +1,6 @@
 import type { Member } from '../src/access'
 import { parsePlan } from '../src/persistence'
-import { occupiedSeats, partySizes } from '../src/seating'
+import { occupiedSeats, partySizes, reconcileSeats } from '../src/seating'
 import type { AppData, Guest, SeatingTable, Task } from '../src/types'
 
 export function projectPlan(data: AppData, { id, access }: Member): AppData {
@@ -66,9 +66,13 @@ function stamp<T extends Edited>(before: T[], after: T[], member: Member, now: n
   })
 }
 
-function removeUnavailable(tables: SeatingTable[], guests: Guest[]) {
+function removeUnavailable(tables: SeatingTable[], guests: Guest[], before:Guest[]) {
   const eligible = new Set(guests.filter(g => g.status !== 'declined').map(g => g.id))
-  return tables.map(t => ({ ...t, guestIds: t.guestIds.filter(id => eligible.has(id)) }))
+  const sizes=partySizes(before)
+  return tables.map(t=>{
+    const guestIds=t.guestIds.filter(id=>eligible.has(id))
+    return guestIds.length===t.guestIds.length ? t : reconcileSeats({...t,guestIds},sizes,t)
+  })
 }
 
 function validateTables(tables: SeatingTable[], guests: Guest[], before: SeatingTable[]) {
@@ -144,7 +148,7 @@ export function mergePlan(data: AppData, submitted: unknown, member: Member): Ap
 
   let nextTables = input.seatingTables!
   if (access.seating !== 'edit') {
-    nextTables = removeUnavailable(tables, result.guests)
+    nextTables = removeUnavailable(tables, result.guests, data.guests)
     // The guest reducer can also remove deleted/declined guests in a read-only
     // seating view. Only accept that exact derived change, ignoring its stamps.
     if (!same(input.seatingTables, view.seatingTables)) {

@@ -15,11 +15,13 @@ export const CATEGORIES: Category[] = [
 
 export const CATEGORY_IDS = CATEGORIES.map(c => c.id)
 
-export function categoriesFor(tasks: Task[]): Category[] {
+export function categoriesFor(tasks: Task[], sections: Category[] = []): Category[] {
   const custom = new Set(tasks.map(t => t.category).filter(id => id.startsWith('custom:')))
-  return [...CATEGORIES, ...Array.from(custom, id => ({
+  const catalog=new Map(CATEGORIES.map(c=>[c.id,c]))
+  for(const section of sections) catalog.set(section.id,section)
+  return [...catalog.values(), ...Array.from(custom, id => ({
     id, en: id.slice(7), de: id.slice(7), icon: '◆', color: '#37614b',
-  }))]
+  })).filter(c=>!catalog.has(c.id))]
 }
 
 export function buildSeedData(): AppData {

@@ -173,13 +173,15 @@ export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup')
   }
   for (const g of data.guests ?? []) {
     check(g.family === undefined || (typeof g.family === 'string' && g.family.trim() && g.family.length <= 80))
-    fields(g, 'id family name plusOne status meal table notes updatedAt updatedBy')
+    check(g.child === undefined || typeof g.child === 'boolean')
+    fields(g, 'id child family name plusOne status meal table notes updatedAt updatedBy')
     check(typeof g.name === 'string' && g.name.trim() && strings(g.meal, g.table, g.notes))
     check(['declined', 'confirmed', 'invited', 'pending'].includes(g.status))
     check(g.plusOne === undefined || (Number.isInteger(g.plusOne) && g.plusOne >= 0 && g.plusOne <= 59))
   }
   for (const t of data.seatingTables ?? []) {
-    fields(t, 'id name capacity guestIds position footprint updatedAt updatedBy')
+    if (t.seats !== undefined) check(Array.isArray(t.seats) && t.seats.every(s=>s===null || typeof s==='string'))
+    fields(t, 'id name capacity seats guestIds position footprint updatedAt updatedBy')
     check(typeof t.name === 'string' && t.name.trim() && Number.isSafeInteger(t.capacity) && t.capacity >= 1)
     if (t.footprint !== undefined) checkFootprint(t.footprint)
     if (t.position) fields(t.position, 'x y')

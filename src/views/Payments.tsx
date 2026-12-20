@@ -34,9 +34,7 @@ export default function Payments() {
   const labels = { all: t('all'), overdue: t('overdueTasks'), ...statusLabel }
   const sort = useSort<Payment>({
     smart:[de?'Offene zuerst':'Unpaid first',p=>p.name],
-    name:[t('title'),p=>p.name], vendor:[t('vendor'),p=>p.vendor],
-    due:[t('dueDate'),p=>p.dueDate], status:[t('status'),paymentStatusOf],
-    total:[t('total'),p=>p.amount], paid:[t('paidAmount'),paymentPaid],
+    due:[t('dueDate'),p=>p.dueDate],
     remaining:[t('remaining'),p=>p.amount == null ? undefined : paymentRemaining(p)],
   },'smart',(a,b)=>Number(paymentStatusOf(a)==='paid')-Number(paymentStatusOf(b)==='paid') || byDeadline(a,b))
   const matches = data.payments.filter(p => [p.name, p.vendor, p.notes]
@@ -112,6 +110,7 @@ function PaymentRow({ p }: { p: Payment }) {
   const status = paymentStatusOf(p)
   const paid = paymentPaid(p)
   const remaining = paymentRemaining(p)
+  const progress=status==='paid' ? 100 : p.amount ? Math.min(100,paid/p.amount*100) : paid>0 ? undefined : 0
   const updated = recordAdvance(p, advance)
   const user = userName ?? '?'
   const canUndo = status === 'paid' && (p.amount == null || (p.paidAmount ?? 0) < p.amount)
@@ -128,6 +127,10 @@ function PaymentRow({ p }: { p: Payment }) {
         <span className={'pay-badge ' + status}>{statusLabel[status]}</span>
         <strong>{p.amount == null ? (de?'Preis offen':'Price pending') : money(p.amount)}</strong>
         <ChevronDown size={16} aria-hidden />
+        <span className="pay-bar" role="progressbar" aria-label={t('paidAmount')+' · '+p.name}
+          aria-valuenow={progress} aria-valuetext={progress===undefined ? money(paid) : Math.round(progress)+'%'}>
+          <span className="pay-bar-fill" style={{width:progress===undefined?'100%':progress+'%'}} />
+        </span>
       </summary>
       {p.vendor && <div className="pay-vendor">{p.vendor}</div>}
       {p.notes && <div className="pay-vendor">{p.notes}</div>}
@@ -139,9 +142,6 @@ function PaymentRow({ p }: { p: Payment }) {
         <span className="pay-due"> / {p.amount == null ? (de ? 'Preis offen' : 'Price pending') : money(p.amount)}</span>
       </div>
       {editing && access.payments === 'edit' ? <PaymentForm p={p} onDone={() => setEditing(false)} /> : <>
-        {!!p.amount && <div className="pay-bar">
-          <div className="pay-bar-fill" style={{ width: Math.min(100, paid / p.amount * 100) + '%' }} />
-        </div>}
         {p.amount != null && <div className="pay-break-row remaining">
           <span className="lbl">{t('remaining')}</span>
           <span className="val">{money(remaining)}</span>
