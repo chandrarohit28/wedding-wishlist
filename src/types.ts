@@ -7,6 +7,7 @@ export type CategoryId =
   | 'deko'
   | 'kurz-davor'
   | 'mitbringen'
+  | 'eve'
   | 'am-tag'
   | 'sonstiges'
 
@@ -37,6 +38,7 @@ export interface Task {
   notes?: string
   status: TaskStatus
   category: CategoryId
+  time?: string
   assignee?: string
   dueDate?: string // ISO yyyy-mm-dd
   important?: boolean
@@ -79,6 +81,7 @@ export interface Guest {
 export interface Settings {
   coupleNames: string
   weddingDate?: string // ISO
+  hall?: { width: number; depth: number }
   venue?: string
   totalBudget?: number
   currency: string
@@ -87,6 +90,7 @@ export interface Settings {
 export interface SeatingTable {
   id: string
   name: string
+  position?: { x: number; y: number } // relative to the available floor
   capacity: number // number of seats (people)
   guestIds: string[] // ordered list of seated guest ids
   updatedAt: number

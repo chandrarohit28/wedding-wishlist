@@ -1,3 +1,4 @@
+import Hall from './Hall'
 import { useMemo, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
@@ -28,6 +29,7 @@ export default function Seating() {
   const tables = data.seatingTables ?? []
 
   const sizes = useMemo(() => partySizes(data.guests), [data.guests])
+  const [hall, setHall] = useState(false)
   const [allowGrowth, setAllowGrowth] = useState(false)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -181,7 +183,11 @@ export default function Seating() {
         </button>
       </div>
 
-      {/* progress + quick actions */}
+      <div className="choices">
+        <button className="chip" aria-pressed={!hall} onClick={() => setHall(false)}>{lang === 'de' ? 'Gäste & Tische' : 'Guests & tables'}</button>
+        <button className="chip" aria-pressed={hall} onClick={() => { setEditing(null); setHall(true) }}>{lang === 'de' ? 'Saalplan' : 'Floor plan'}</button>
+      </div>
+      {!hall && <>
       <div className="card seat-progress-card">
         <div className="seat-progress-top">
           <div>
@@ -229,6 +235,7 @@ export default function Seating() {
 
       {importOpen && <ImportList onImport={doImport} onCancel={() => setImportOpen(false)} />}
 
+      </>}
       {editing === 'new' && (
         <TableEditor
           prefix={`T${nextTableNumber(tables.map(x => x.name), 'T')}`}
@@ -238,7 +245,7 @@ export default function Seating() {
         />
       )}
 
-      {/* the tables */}
+      {hall ? <Hall tables={tables} sizes={sizes} save={save} /> : <>
       <div className="seat-tables">
         {tables.length === 0 && (
           <div className="card list empty seat-empty">
@@ -308,6 +315,7 @@ export default function Seating() {
         )}
       </div>
 
+      </>}
       {toast && <div role="status" className="toast">{toast}</div>}
     </div>
   )

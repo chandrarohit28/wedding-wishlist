@@ -182,6 +182,7 @@ export function reducer(state: State, action: Action): State {
     }
     case 'updateSettings': {
       const data = { ...state.data, settings: { ...state.data.settings, ...action.settings } }
+      if (!state.userName) return { ...state, data }
       return { ...state, data: log(data, user, en ? 'Updated settings' : 'Einstellungen aktualisiert', 'system') }
     }
     case 'setLang':

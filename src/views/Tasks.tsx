@@ -1,3 +1,4 @@
+import Templates from './Templates'
 import { uid } from '../seating'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { taskOrder } from '../planning'
@@ -133,6 +134,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </button>
       </div>
 
+      {!showForm && <Templates onAdded={reset} />}
       <datalist id="task-assignees">
         {Array.from(names).map(name => name && <option key={name} value={name} />)}
       </datalist>
@@ -168,7 +170,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           <span className="ct-name">{t('all')}</span>
           <span className="ct-count">{doneCount}/{total}</span>
         </button>
-        {categories.map((c) => {
+        {categories.filter(c => data.tasks.some(task => task.category === c.id)).map((c) => {
           const cs = data.tasks.filter((x) => x.category === c.id)
           const cd = cs.filter((x) => x.status === 'done').length
           return (
@@ -330,6 +332,7 @@ function RowPair({
             <span className="task-title">{task.title}</span>
           </div>
           <div className="t-meta">
+            {task.time && <span>{task.time}</span>}
             {task.assignee && <span className="assignee">👤 {task.assignee}</span>}
             {task.notes && <span className="notes-preview" title={task.notes}>📝 {task.notes}</span>}
             {task.updatedAt ? (
@@ -369,7 +372,7 @@ function RowPair({
 }
 
 /* Inline editor – one expanded row under the task it edits. */
-function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
+export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const { t, lang, dispatch, userName } = useStore()
   const [title, setTitle] = useState(task.title)
   const { category, categoryField } = useCategoryField(task.category)
@@ -378,6 +381,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const [status, setStatus] = useState<TaskStatus>(task.status)
   const [notes, setNotes] = useState(task.notes ?? '')
   const [important, setImportant] = useState(task.important ?? false)
+  const [time, setTime] = useState(task.time ?? '')
   const [version] = useState(task.updatedAt)
   const stale = version !== task.updatedAt
   const [delConfirm, setDelConfirm] = useState(false)
@@ -390,6 +394,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
       user: userName ?? '?',
       task: {
         ...task,
+        time: time || undefined,
         title: title.trim(),
         category,
         assignee: assignee.trim() || undefined,
@@ -424,6 +429,10 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
       </label>
       <div className="field-row">
         {categoryField}
+        <label className="field">
+          <span>{t('timeline')} · HH:mm</span>
+          <input type="time" value={time} onChange={e => setTime(e.target.value)} />
+        </label>
         <label className="field">
           <span>{t('assignee')}</span>
           <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder={t('unassigned')} />
@@ -476,13 +485,14 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   )
 }
 
-function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
+export function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
   const { t, dispatch, userName } = useStore()
   const [title, setTitle] = useState('')
   const { category, categoryField } = useCategoryField(defaultCategory ?? 'sonstiges')
   const [assignee, setAssignee] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [notes, setNotes] = useState('')
+  const [time, setTime] = useState('')
   const [important, setImportant] = useState(false)
 
   function save() {
@@ -493,6 +503,7 @@ function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: Ca
       user: userName ?? '?',
       task: {
         id,
+        time: time || undefined,
         title: title.trim(),
         category,
         assignee: assignee.trim() || undefined,
@@ -520,6 +531,10 @@ function TaskForm({ onDone, defaultCategory }: { onDone: (saved?: { category: Ca
       </label>
       <div className="field-row">
         {categoryField}
+        <label className="field">
+          <span>{t('timeline')} · HH:mm</span>
+          <input type="time" value={time} onChange={e => setTime(e.target.value)} />
+        </label>
         <label className="field">
           <span>{t('assignee')}</span>
           <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} />

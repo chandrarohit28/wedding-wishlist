@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarHeart, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
+import { ArrowRight, Clock, CalendarHeart, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
 import { useStore } from './store'
 import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
@@ -9,9 +9,10 @@ import Seating from './views/Seating'
 import Activity from './views/Activity'
 import { BackupControls } from './BackupControls'
 import { currencies } from './money'
-import { starterTasks } from './seed'
+import Timeline from './views/Timeline'
+import ThemePicker from './ThemePicker'
 
-const icons = { dashboard: LayoutDashboard, tasks: CheckSquare, payments: Wallet, guests: Users, seating: Armchair, activity: History }
+const icons = { dashboard: LayoutDashboard, tasks: CheckSquare, payments: Wallet, guests: Users, seating: Armchair, timeline: Clock, activity: History }
 export type Tab = keyof typeof icons
 export type { Lang } from './i18n'
 
@@ -44,6 +45,7 @@ export default function App() {
     <header className="app-header" ref={header}>
       <h1 className="wordmark"><CalendarHeart aria-hidden /> WishList</h1>
       <div className="header-right">
+        <ThemePicker />
         <button className="lang-switch" aria-label={lang === 'de' ? 'English' : 'Deutsch'}
           onClick={() => dispatch({ type: 'setLang', lang: lang === 'de' ? 'en' : 'de' })}>
           {lang === 'de' ? 'EN' : 'DE'}
@@ -80,6 +82,7 @@ export default function App() {
         {tab === 'payments' && <Payments />}
         {tab === 'guests' && <Guests />}
         {tab === 'seating' && <Seating />}
+        {tab === 'timeline' && <Timeline />}
         {tab === 'activity' && <Activity />}
       </main>
       {editing && <dialog ref={dialog} aria-label={t('settings')} onCancel={() => setEditing(false)}>
@@ -106,14 +109,11 @@ function PlanForm({ close }: { close?: () => void }) {
     const user = name.trim()
     if (!user) return
     const weddingDate = field('date') || undefined
-    dispatch({ type: 'setName', name: user })
     dispatch({ type: 'updateSettings', user, settings: {
       coupleNames: field('couple'), weddingDate, currency, venue: field('venue') || undefined,
       totalBudget: field('budget') ? Number(field('budget')) : undefined,
     } })
-    if (form.has('starter')) {
-      for (const task of starterTasks(lang, user, weddingDate)) dispatch({ type: 'addTask', task, user })
-    }
+    dispatch({ type: 'setName', name: user })
     close?.()
   }}>
     <h2>{close ? t('settings') : de ? 'Startet eure Planung' : 'Start planning'}</h2>
@@ -144,12 +144,7 @@ function PlanForm({ close }: { close?: () => void }) {
       </label>
     </div>
     {locked && <p>{de ? 'Bei vorhandenem Budget oder Zahlungen ist die Währung festgelegt.' : 'Currency is fixed while a budget or payments exist.'}</p>}
-    {!data.tasks.length && <label className="starter">
-      <input type="checkbox" name="starter" />
-      <span>{de ? 'Checkliste mit 16 Aufgaben hinzufügen' : 'Add a 16-task starter checklist'}
-        <small>{de ? 'Mit Datum werden Fristen einmalig berechnet.' : 'If you set a date, deadlines are calculated once.'}</small>
-      </span>
-    </label>}
+    {!close && <p>{de ? 'Vorlagen findest du später unter Aufgaben und Zahlungen.' : 'Explore optional templates later in Tasks and Payments.'}</p>}
     <button className="btn primary" disabled={!name.trim()}>{close ? t('save') : t('start')} <ArrowRight size={17} /></button>
   </form>
 }

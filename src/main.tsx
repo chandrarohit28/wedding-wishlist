@@ -6,6 +6,7 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces'
 import './styles.css'
 import './layout.css'
+import './themes.css'
 
 // Register service worker for PWA install + offline cache
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

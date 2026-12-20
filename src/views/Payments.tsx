@@ -1,3 +1,4 @@
+import Templates from './Templates'
 import { uid } from '../seating'
 import { useState } from 'react'
 import { useStore } from '../store'
@@ -48,6 +49,7 @@ export default function Payments() {
           {adding ? t('cancel') : '+ ' + t('addPayment')}
         </button>
       </div>
+      {!adding && <Templates payments onAdded={clearFilters} />}
       <div className="card pay-summary">
         <div className="ps-cell">
           <div className="ps-label">{t('total')}</div>

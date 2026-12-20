@@ -7,7 +7,8 @@ A German and English wedding planner for one browser. The production build runs 
 Use Node 24 and npm. Run `npm ci`, then `npm run dev`.
 
 - Enter a display name and optionally the couple, date, venue, budget and currency. Use the profile button to change settings later.
-- Start empty or select 16 starter tasks. The checklist uses the current language and calculates deadlines once, compressing a year of milestones into a shorter engagement when needed. Changing the wedding date preserves edited deadlines.
+- New plans start empty. Pick a design from the palette in the header. Electric, Cherry and Garden are saved as browser preferences.
+- In Tasks or Payments, open **Explore templates**, choose a category, tick individual ideas and add the selection. Payments begin unpriced. Tasks also offers a 16-item starter checklist. The checklist uses the current language and calculates deadlines once, compressing a year of milestones into a shorter engagement when needed. Changing the wedding date preserves edited deadlines.
 - Add a task and choose **New category** for events or traditions of your own. Custom categories follow their tasks and disappear when no tasks use them. Progress counts in-progress tasks as 25% and half-done tasks as 50%.
 - Use the dashboard to review open deadlines and export an all-day calendar snapshot. Reimporting an ICS file may create duplicates in some calendars.
 - Use one currency per plan. A budget or payment locks the currency. Costs without a quote count only their recorded payments.
@@ -15,7 +16,12 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev`.
 
 ## Data and recovery
 
-The display name labels activity. It provides no access control. Everyone with the same browser profile and origin shares one plan. The last 200 activity entries are kept. Existing saves retain their records, including any old sample entries.
+The display name labels activity. It provides no access control. Everyone with the same browser profile and origin shares one plan.
+
+- The Timeline groups tasks by Day before and Wedding Day categories, plus other tasks due on the corresponding dates. Category takes precedence over date. Times sort within each day.
+- In Seating plan, switch to Floor plan to set hall dimensions in metres and move tables by dragging or using arrow keys. The grid represents metres. Table symbols show occupancy and are not scaled furniture.
+- Use Settings → Start fresh to replace an old plan after confirmation. This triggers a backup download. Check that you have a saved backup first if you need to keep the plan.
+- The last 200 activity entries are kept. Existing saves retain their records, including any old sample entries.
 
 The plan lives in localStorage. Clearing site data, private browsing or losing the device can lose the plan. Export JSON backups from Settings and protect these files like the original guest list. Restoring replaces the plan after validation and confirmation. To move a plan to a new browser, enter a display name there, open Settings and restore the file.
 

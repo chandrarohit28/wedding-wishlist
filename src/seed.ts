@@ -8,6 +8,7 @@ export const CATEGORIES: Category[] = [
   { id: 'deko', de: 'Dekoration & Blumen', en: 'Decoration & Flowers', color: '#f43f5e', icon: '🌸' },
   { id: 'kurz-davor', de: 'Kurz davor', en: 'Right Before', color: '#0ea5e9', icon: '⏳' },
   { id: 'mitbringen', de: 'Mitbringen', en: 'Things to bring', color: '#8b5cf6', icon: '📦' },
+  { id: 'eve', de: 'Vortag', en: 'Day before', color: '#5030ba', icon: '🌙' },
   { id: 'am-tag', de: 'Am Tag der Hochzeit', en: 'Wedding Day', color: '#ef4444', icon: '💍' },
   { id: 'sonstiges', de: 'Sonstiges', en: 'Other', color: '#64748b', icon: '✨' },
 ]
@@ -43,7 +44,7 @@ const milestones: [number, CategoryId, string, string][] = [
   [35, 'kurz-davor', 'Fehlende Rückmeldungen einholen', 'Follow up on missing RSVPs'],
   [28, 'kurz-davor', 'Sitzplan und Essenswünsche bestätigen', 'Confirm seating and dietary needs'],
   [14, 'kurz-davor', 'Ablauf an alle Dienstleister schicken', 'Share the timeline with vendors'],
-  [1, 'mitbringen', 'Ringe und Dokumente einpacken', 'Pack rings and documents'],
+  [1, 'eve', 'Ringe und Dokumente einpacken', 'Pack rings and documents'],
   [0, 'am-tag', 'Ansprechperson vor Ort einweisen', 'Brief the day-of coordinator'],
 ]
 

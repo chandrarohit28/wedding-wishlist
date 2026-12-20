@@ -13,6 +13,20 @@ const plan = {
 const state = { data: plan, lang: 'en' as const, userName: 'Sam' }
 
 describe('Planner storage', () => {
+  it('validates timeline times, room dimensions and table positions', () => {
+    const saved = {
+      ...plan, tasks: [{ ...task, time: '19:30' }],
+      settings: { ...plan.settings, hall: { width: 15, depth: 12 } },
+      seatingTables: [{ ...plan.seatingTables[0], position: { x: 0, y: 1 } }],
+    }
+    expect(parsePlan(JSON.stringify(saved))).toEqual(saved)
+    for (const change of [
+      { tasks: [{ ...task, time: '25:30' }] },
+      { settings: { ...plan.settings, hall: { width: -1, depth: 10 } } },
+      { seatingTables: [{ ...plan.seatingTables[0], position: { x: 2, y: 0 } }] },
+    ]) expect(() => parsePlan(JSON.stringify({ ...saved, ...change }))).toThrow()
+  })
+
   afterEach(() => vi.unstubAllGlobals())
 
   it('round trips the whole plan and respects intentionally removed tables', () => {

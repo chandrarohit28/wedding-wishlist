@@ -1,0 +1,102 @@
+.theme-picker {
+  position:relative; display:flex; align-items:center; gap:5px; background:var(--card);
+  border:1px solid var(--line); padding:0 10px; height:38px; border-radius:22px; color:var(--accent)
+}
+.theme-picker select {font:650 13px var(--font-ui); color:inherit; border:none; background:transparent; cursor:pointer}
+.theme-picker:focus-within {outline:2px solid var(--accent)}
+@media(max-width:540px) {
+  .theme-picker select {position:absolute; inset:0; width:100%; opacity:0}
+  .header-right {gap:4px}
+  .profile {padding:8px}
+  .profile span {max-width:48px}
+}
+@media(max-width:355px) {.profile span {display:none}}
+@media(max-width:540px) {
+  .tabbar .tab {font-size:clamp(8px,2.2vw,10px); white-space:normal; line-height:1.1; overflow-wrap:anywhere}
+  .tabbar {align-items:stretch}
+}
+
+:root[data-theme=electric] {
+  --bg:#f4f4ff; --card:white; --ink:#171443; --ink-2:#494769; --ink-3:#5c5977;
+  --accent:#4934df; --accent-deep:#3020ab; --accent-soft:#e4e1ff; --line:#dcdaf0;
+  --pink:#6945dd; --pink-deep:#4123b9; --pink-soft:#eeeaff;
+  --grad:linear-gradient(110deg,#3521b9,#7751fa); --font-display:var(--font-ui);
+  --hero:#3820c3; --spark:#dcff77; --ring:#b5a4ff; --radius:22px; --radius-sm:14px
+}
+:root[data-theme=cherry] {
+  --bg:#fff5ee; --card:#fffdfa; --ink:#411226; --ink-2:#654153; --ink-3:#7e5361;
+  --accent:#ad153f; --accent-deep:#7b0b2f; --accent-soft:#ffdce3; --line:#e9d3d4;
+  --pink:#bb1948; --pink-deep:#991139; --pink-soft:#ffe3e8;
+  --grad:linear-gradient(110deg,#961539,#e64a54); --radius:6px; --radius-sm:5px;
+  --hero:#861337; --spark:#ffcf80; --ring:#ff8b9b
+}
+:root:is([data-theme=electric],[data-theme=cherry]) {
+  .scene {
+    isolation:isolate; position:relative; overflow:hidden; background:var(--hero); color:white;
+    background-image:radial-gradient(ellipse at 98% 118%,var(--accent),transparent 75%)
+  }
+  .scene::after {
+    content:''; position:absolute; z-index:-1; width:46%; aspect-ratio:1; right:-3%; top:50%;
+    transform:translateY(-50%) rotate(-24deg);
+    background:
+      radial-gradient(circle at 34% 50%,transparent 29%,var(--spark) 29.4% 34%,transparent 34.4%),
+      radial-gradient(circle at 66% 50%,transparent 29%,var(--ring) 29.4% 34%,transparent 34.4%)
+  }
+  .scene::before {content:'✦'; position:absolute; right:8%; top:6%; font-size:42px; color:var(--spark)}
+  .eyebrow {color:var(--spark)}
+  .wordmark, .view h2.view-title, .setup h2, .metrics strong, .scene h2, .overview h3 {font-weight:800; letter-spacing:-.045em}
+  .tab.active {background:var(--accent); color:white}
+  .metrics button {border-top:4px solid var(--accent)}
+  .metrics button:nth-child(2) {border-top-color:var(--ring)}
+  .metrics button:last-child {border-top-color:var(--hero)}
+  @media(min-width:801px) {
+    .intro::after {width:86%; top:auto; bottom:-32%; transform:rotate(-25deg)}
+    .intro::before {top:55%; right:15%}
+    .intro {padding-bottom:260px}
+  }
+  @media(max-width:620px) {
+    .scene::after {width:42%; right:-9%}
+    .scene::before {font-size:24px; right:6%}
+  }
+}
+:root[data-theme=cherry] .scene {border-radius:0}
+:root[data-theme=cherry] .scene h2 {font-weight:530; font-style:italic}
+
+.choices, .moment, .moment label, .day-head, .idea-list label {display:flex; align-items:center; gap:9px}
+.choices {flex-wrap:wrap; margin:14px 0}
+.choices [aria-pressed=true] {background:var(--accent); color:white}
+.ideas summary {cursor:pointer; font-weight:750; color:var(--accent)}
+.ideas .choices:last-child {margin-bottom:0}
+.idea-list, .days {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:18px}
+.idea-list label {font-size:14px; cursor:pointer; padding:9px; background:var(--bg); border-radius:var(--radius-sm)}
+.idea-list label:has(:disabled) {color:var(--ink-3)}
+.idea-list input, .moment input {width:18px; height:18px; flex:none; accent-color:var(--accent)}
+.days {align-items:start}
+@media(max-width:600px) {
+  .task-editor .field-row, .form:has(input[type=time]) .field-row {flex-wrap:wrap}
+  .task-editor .field-row > *, .form:has(input[type=time]) .field-row > * {flex:1 1 124px}
+}
+.days .card, .hall {min-width:0}
+.days h3 {font:700 28px var(--font-display); margin:6px 0 16px}
+.days .ideas, .days .form {margin-top:16px}
+.days .idea-list, .days .field-row {display:grid; grid-template-columns:minmax(0,1fr)}
+.day-head, .moment {justify-content:space-between}
+.day-head, .moment b {color:var(--accent); font-size:14px}
+.moment {padding:14px 0; border-top:1px solid var(--line); overflow-wrap:anywhere}
+.moment b, .moment small {display:block}
+.moment label:has(:checked) {text-decoration:line-through; color:var(--ink-3)}
+@media(max-width:740px) {.days, .idea-list {grid-template-columns:minmax(0,1fr)}}
+.hall .choices {align-items:end; margin-top:0}
+.hall .field {width:104px}
+.hall p {color:var(--ink-2); font-size:14px}
+.floor-scroll {overflow:auto; max-height:65vh; border:2px solid var(--accent); border-radius:var(--radius-sm)}
+.floor {margin:auto; position:relative; background-color:var(--bg);
+  background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px)}
+.floor button {
+  position:absolute; width:74px; height:74px; border-radius:50%; border:4px double var(--accent);
+  background:var(--card); color:var(--ink); font:500 13px var(--font-ui); touch-action:none; user-select:none;
+  cursor:grab; box-shadow:0 4px 10px #24174920
+}
+.floor button strong {display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px}
+.floor button.over {border-color:var(--danger)}
+.floor button:focus, .floor button:active {z-index:1; background:var(--accent-soft); cursor:grabbing}
