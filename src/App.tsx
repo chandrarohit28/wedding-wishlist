@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Clock, CalendarHeart, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
+import { ArrowRight, Clock, Flower2, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
 import { useStore } from './store'
 import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
@@ -43,7 +43,7 @@ export default function App() {
 
   return <div className={userName ? 'app' : 'app welcome'}>
     <header className="app-header" ref={header}>
-      <h1 className="wordmark"><CalendarHeart aria-hidden /> WishList</h1>
+      <h1 className="wordmark"><Flower2 aria-hidden /> WishList</h1>
       <div className="header-right">
         <ThemePicker />
         <button className="lang-switch" aria-label={lang === 'de' ? 'English' : 'Deutsch'}
@@ -72,7 +72,7 @@ export default function App() {
           </button>
         })}
       </nav>
-      <main className="content">
+      <main className="content" key={tab}>
         {tab === 'dashboard' && <Dashboard navigate={navigate} edit={() => setEditing(true)}
           onOpenCategory={category => {
             navigate('tasks')

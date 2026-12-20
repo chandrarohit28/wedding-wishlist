@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { occupiedSeats } from '../seating'
+import { Inspector, footprintStyle, standard } from './Furniture'
+import { occupiedSeats, uid } from '../seating'
 import { useStore } from '../store'
 import { inside, positions, shapes, validOutline } from '../floor'
-import type { Point, SeatingTable } from '../types'
+import type { Point, Fixture, SeatingTable } from '../types'
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const arrows: Record<string, Point> = {
@@ -10,13 +11,31 @@ const arrows: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
 }
 
-export default function Hall({ tables, sizes, save }: {
+export default function Hall({ tables, sizes, save, guests }: {
+  guests: (table: SeatingTable) => React.ReactNode
   tables: SeatingTable[]
   sizes: Map<string, number>
   save: (tables: SeatingTable[], message: string) => void
 }) {
   const { data, dispatch, userName, lang, t } = useStore()
   const de = lang === 'de'
+  const [current, setCurrent] = useState('')
+  const [pending, setPending] = useState<Fixture>()
+  function closeInspector() {
+    setPending(undefined)
+    setCurrent('')
+  }
+  const [zoom, setZoom] = useState(1)
+  const fixtures = data.settings.fixtures ?? []
+  const item = pending ?? [...tables, ...fixtures].find(i => i.id === current)
+  const presets: [string, string, number, number][] = [
+    ['Tanzfläche', 'Dance floor', 4, 4], ['Bühne', 'Stage', 4, 2], ['Bar', 'Bar', 3, 1],
+    ['Eingang', 'Entrance', 2, .6], ['Buffet', 'Buffet', 3, 1], ['DJ', 'DJ', 2, 1],
+    ['Eigenes Objekt', 'Custom object', 2, 2],
+  ]
+  function updateFixtures(next: Fixture[]) {
+    dispatch({ type: 'updateSettings', settings: { fixtures: next }, user: userName ?? '?' })
+  }
   const [draft, setDraft] = useState<Point[]>()
   const [selected, setSelected] = useState(0)
   const [outside, setOutside] = useState(false)
@@ -25,18 +44,25 @@ export default function Hall({ tables, sizes, save }: {
   const { width, depth } = data.settings.hall ?? { width: 18, depth: 12 }
   const viewport = useRef<HTMLDivElement>(null)
   const [availableWidth, setAvailableWidth] = useState(300)
+  const [availableHeight, setAvailableHeight] = useState(window.innerHeight)
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setAvailableWidth(entry.contentRect.width))
     observer.observe(viewport.current!)
-    return () => observer.disconnect()
+    const resize = () => setAvailableHeight(window.innerHeight)
+    window.addEventListener('resize', resize)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', resize)
+    }
   }, [])
   const [drag, setDrag] = useState<{ id: string; start: Point; point: Point; origin: Point }>()
   const cols = Math.max(1, Math.min(tables.length, Math.ceil(Math.sqrt(tables.length * width / depth))))
   const rows = Math.max(1, Math.ceil(tables.length / cols))
-  const scale = Math.max(Math.min((availableWidth - 74) / width, 720 / depth), 80 * cols / width, 80 * rows / depth,
+  const scale = zoom * Math.max(Math.min((availableWidth - 74) / width, (availableHeight * .64 - 74) / depth), 80 * cols / width, 80 * rows / depth,
     draft ? Math.max(220 / width, 180 / depth) : 0)
   const w = width * scale, h = depth * scale
-  const slots = useMemo(() => positions(outline, tables, width / depth), [outline, tables, width, depth])
+  const slots = useMemo(() => positions(outline, [...tables, ...fixtures], width / depth),
+    [outline, tables, fixtures, width, depth])
   function changeCorner(point: Point, index = selected) {
     setDraft(path.map((p, i) => i === index ? point : p))
   }
@@ -45,10 +71,14 @@ export default function Hall({ tables, sizes, save }: {
     setDraft([...path.slice(0, selected + 1), { x: (a.x+b.x)/2, y: (a.y+b.y)/2 }, ...path.slice(selected+1)])
     setSelected(selected + 1)
   }
-  function move(table: SeatingTable, position: Point) {
+  function move(table: SeatingTable | Fixture, position: Point) {
     const valid = inside(outline, position)
     setOutside(!valid)
     if (!valid) return
+    if (!('guestIds' in table)) {
+      updateFixtures(fixtures.map(f => f.id === table.id ? { ...f, position } : f))
+      return
+    }
     save(tables.map(tb => tb.id === table.id
       ? { ...tb, position, updatedBy: userName ?? '?', updatedAt: Date.now() } : tb),
       (de ? 'Tisch verschoben · ' : 'Moved table · ') + table.name)
@@ -98,13 +128,27 @@ export default function Hall({ tables, sizes, save }: {
         <button className="btn" onClick={() => setDraft(undefined)}>{t('cancel')}</button>
       </div>
     </>}
-    <p>{width} × {depth} m · {de ? '1 m Raster. Tische ziehen oder mit Pfeiltasten bewegen. Tischsymbole nicht maßstabsgetreu.'
-      : '1 m grid. Drag tables or use arrow keys. Table icons are illustrative.'}</p>
-    {!draft && tables.some(tb => tb.position && !inside(outline, tb.position)) && <p>
-      {de ? 'Tische außerhalb der Wände werden automatisch neu platziert. Ziehen, um die Position festzulegen.'
-        : 'Tables outside the outline have been repositioned automatically. Drag to pin a new position.'}
+    {!draft && <div className="palette">
+      {presets.map(([german, english, x, y]) => <button key={english} className="chip" onClick={() => {
+        const id = uid('fixture')
+        const position = positions(outline, [...tables, ...fixtures, {}], width / depth).slice(-1)[0]
+        setPending({ id, name: de ? german : english, position,
+          footprint: { shape: 'rectangle', width: x, depth: y, angle: 0 } })
+        setCurrent(id)
+      }}>+ {de ? german : english}</button>)}
+    </div>}
+    <div className="zoom">
+      <button className="btn sm" disabled={zoom <= 1} onClick={() => setZoom(zoom - .5)}>−</button>
+      {zoom * 100}%
+      <button className="btn sm" disabled={zoom >= 5} onClick={() => setZoom(zoom + .5)}>+</button>
+    </div>
+    <p>{width} × {depth} m · {de ? '1 m Raster. Ziehen zum Verschieben, anklicken zum Bearbeiten und Platzieren von Gästen.'
+      : '1 m grid. Drag to move, click to edit or seat guests.'}</p>
+    {!draft && [...tables, ...fixtures].some(tb => tb.position && !inside(outline, tb.position)) && <p>
+      {de ? 'Objekte außerhalb der Wände werden automatisch neu platziert. Ziehen, um die Position festzulegen.'
+        : 'Objects outside the outline have been repositioned automatically. Drag to pin a new position.'}
     </p>}
-    {outside && <p role="alert">{de ? 'Tischmitte muss im Saal liegen.' : 'Keep the centre of the table inside the room.'}</p>}
+    {outside && <p role="alert">{de ? 'Objektmitte muss im Saal liegen.' : 'Keep the centre of the object inside the room.'}</p>}
     {!tables.length && <p>{t('noTables')}</p>}
     <div className="floor-scroll" ref={viewport}>
       <div className="floor" style={{ width: w + 74, height: h + 74 }}>
@@ -134,12 +178,16 @@ export default function Hall({ tables, sizes, save }: {
             if (!delta) return
             e.preventDefault()
             changeCorner({ x: clamp(point.x + delta.x * .1 / width), y: clamp(point.y + delta.y * .1 / depth) }, i)
-          }}>{i + 1}</button>) : tables.map((table, i) => {
+          }}>{i + 1}</button>) : [...tables, ...fixtures].map((table, i) => {
+          const isTable = 'guestIds' in table
           const point = drag?.id === table.id ? drag.point : slots[i]
-          const occupied = occupiedSeats(table, sizes)
+          const occupied = isTable ? occupiedSeats(table, sizes) : 0
+          const footprint = table.footprint ?? standard
           return <button key={table.id} title={table.name}
-            className={occupied > table.capacity ? 'over' : ''}
-            style={{ left: point.x * w, top: point.y * h }}
+            aria-label={table.name}
+            className={isTable ? 'piece table-piece' + (occupied > table.capacity ? ' over' : '') : 'piece fixture'}
+            style={{ left: 37 + point.x * w, top: 37 + point.y * h, ...footprintStyle(footprint, scale) }}
+            onClick={e => { if (!e.detail) setCurrent(table.id) }}
             onPointerDown={e => {
               if (!e.isPrimary || e.button !== 0) return
               e.currentTarget.setPointerCapture(e.pointerId)
@@ -152,8 +200,11 @@ export default function Hall({ tables, sizes, save }: {
                 y: clamp(drag.origin.y + (e.clientY - drag.start.y) / h),
               } })
             }}
-            onPointerUp={() => {
-              if (drag?.id === table.id && drag.point !== drag.origin) move(table, drag.point)
+            onPointerUp={e => {
+              if (drag?.id === table.id) {
+                if (Math.hypot(e.clientX - drag.start.x, e.clientY - drag.start.y) < 4) setCurrent(table.id)
+                else move(table, drag.point)
+              }
               setDrag(undefined)
             }}
             onPointerCancel={() => setDrag(undefined)}
@@ -163,10 +214,41 @@ export default function Hall({ tables, sizes, save }: {
               e.preventDefault()
               move(table, { x: clamp(point.x + delta.x * .02), y: clamp(point.y + delta.y * .02) })
             }}>
-            <strong>{table.name}</strong>{occupied}/{table.capacity}
+            {isTable && footprint.width * scale > 44 && table.capacity <= 24 &&
+              Array.from({ length: table.capacity }, (_, index) => {
+                const angle = 2 * Math.PI * index / table.capacity
+                const x = Math.sin(angle), y = -Math.cos(angle)
+                const radius = ['round', 'oval'].includes(footprint.shape) ? 1 : Math.max(Math.abs(x), Math.abs(y))
+                return <i key={index} aria-hidden className={index < occupied ? 'filled' : ''}
+                  style={{ left: 50 + 50 * x / radius + '%', top: 50 + 50 * y / radius + '%' }} />
+              })}
+            <span style={{ transform: 'rotate(' + -footprint.angle + 'deg)' }}>
+              <strong>{table.name}</strong>{isTable && footprint.width * scale > 47 && <small>{occupied}/{table.capacity}</small>}
+            </span>
           </button>
         })}
       </div>
     </div>
+    {!draft && <div className="palette inventory">
+      {[...tables, ...fixtures].map(i => <button className="chip" key={i.id} onClick={() => setCurrent(i.id)}>{i.name}</button>)}
+    </div>}
+    {item && <Inspector key={item.id} item={item} close={closeInspector}
+      remove={pending || 'guestIds' in item ? undefined : () => {
+        updateFixtures(fixtures.filter(f => f.id !== item.id))
+        setCurrent('')
+      }}
+      apply={(name, footprint) => {
+        if ('guestIds' in item) save(tables.map(tb => tb.id === item.id ?
+          { ...tb, footprint, updatedAt: Date.now(), updatedBy: userName ?? '?' } : tb),
+          (de ? 'Tisch bearbeitet · ' : 'Edited table · ') + name)
+        else if (pending) updateFixtures([...fixtures, { ...pending, name, footprint }])
+        else updateFixtures(fixtures.map(f => f.id === item.id ? { ...f, name, footprint } : f))
+        closeInspector()
+      }}>
+      {'guestIds' in item && <>
+        <h3>{t('guests')} · {occupiedSeats(item, sizes)}/{item.capacity}</h3>
+        {guests(item)}
+      </>}
+    </Inspector>}
   </section>
 }

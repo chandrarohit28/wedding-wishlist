@@ -164,7 +164,8 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           <button className="btn primary" disabled={!custom.trim()}><Plus size={16}/> {de ? 'Kapitel anlegen' : 'Create chapter'}</button>
         </form>
         <div className="chapter-grid">
-          {categories.map(c => <button key={c.id} onClick={() => openChapter(c.id)}>
+          {categories.map((c, i) => <button key={c.id} onClick={() => openChapter(c.id)}>
+            <small aria-hidden>{String(i + 1).padStart(2, '0')}</small>
             {c[lang]} <ChevronRight size={16} />
           </button>)}
         </div>

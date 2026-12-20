@@ -27,6 +27,21 @@ describe('Planner storage', () => {
     ]) expect(() => parsePlan(JSON.stringify({ ...saved, ...change }))).toThrow()
   })
 
+  it('round trips scaled furniture and rejects invalid geometry', () => {
+    const footprint = { shape: 'rectangle', width: 3, depth: 1.2, angle: 45 }
+    const fixture = { id: 'stage', name: 'Stage', position: { x: .2, y: .5 }, footprint }
+    const saved = {
+      ...plan, settings: { ...plan.settings, fixtures: [fixture] },
+      seatingTables: [{ ...plan.seatingTables[0], footprint }],
+    }
+    expect(parsePlan(JSON.stringify(saved))).toEqual(saved)
+    for (const change of [{ width: 0 }, { shape: 'round' }, { angle: 361 }, { shape: 'unknown' }]) {
+      expect(() => parsePlan(JSON.stringify({
+        ...saved, settings: { ...plan.settings, fixtures: [{ ...fixture, footprint: { ...footprint, ...change } }] },
+      }))).toThrow()
+    }
+  })
+
   afterEach(() => vi.unstubAllGlobals())
 
   it('round trips the whole plan and respects intentionally removed tables', () => {

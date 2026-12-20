@@ -41,10 +41,10 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
 
   return <div className="view overview">
     <Countdown edit={edit} />
-    <div className="metrics">
+    <div className="metrics ledger">
       <button onClick={() => navigate('tasks')}>
         <span><CheckSquare />{t('progress')}<ArrowUpRight /></span>
-        <strong>{pct}%</strong>
+        <strong><i className="ring" style={{ background: 'conic-gradient(var(--pink) ' + pct + '%, var(--accent-soft) 0)' }} />{pct}%</strong>
         <progress value={pct} max={100} aria-label={t('progress')} />
         {done} {t('of')} {tasks.length} {t('done')}
       </button>
@@ -88,7 +88,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
         </div>
       </section>
       <section>
-        <h3>{t('tasks')}</h3>
+        <h3>{de ? 'Kapitel' : 'Chapters'}</h3>
         {!tasks.length && <div className="card">
           <p>{de ? 'Beginnt mit einer Checkliste oder eigenen Aufgaben.' : 'Start with a checklist or add your own tasks.'}</p>
           <button className="btn sm primary" onClick={() => navigate('tasks')}>{de ? 'Kapitel wählen' : 'Choose a chapter'}</button>

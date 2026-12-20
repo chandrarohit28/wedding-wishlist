@@ -172,11 +172,11 @@ export default function Seating() {
       <div className="view-head">
         <div>
           <h2 className="view-title">{t('seating')}</h2>
-          <div className="view-sub">
+          {!hall && <div className="view-sub">
             {lang === 'de'
               ? 'Alle außer Absagen, inklusive Begleitung. Bei Bedarf werden automatisch Tische ergänzt.'
               : 'Includes companions and everyone except declines. Auto-arrange adds tables as needed.'}
-          </div>
+          </div>}
         </div>
         <button className="btn primary" onClick={() => setEditing('new')}>
           + {t('addTable')}
@@ -245,7 +245,15 @@ export default function Seating() {
         />
       )}
 
-      {hall ? <Hall tables={tables} sizes={sizes} save={save} /> : <>
+      {hall ? <Hall tables={tables} sizes={sizes} save={save} guests={table => <>
+        <div className="seat-chips">
+          {table.guestIds.map(id => <button key={id} className="seat-chip"
+            aria-label={t('unseated') + ' · ' + guestLabel(id)} onClick={() => place(id, null)}>
+            {guestLabel(id)} ×
+          </button>)}
+        </div>
+        <AssignGuests expanded table={table} tables={tables} free={freeSeats(table, sizes)} onMove={place} />
+      </>} /> : <>
       <div className="seat-tables">
         {tables.length === 0 && (
           <div className="card list empty seat-empty">
@@ -420,7 +428,8 @@ function TableCard({
   )
 }
 
-function AssignGuests({ table, tables, free, onMove }: {
+function AssignGuests({ table, tables, free, onMove, expanded = false }: {
+  expanded?: boolean
   table: SeatingTable
   tables: SeatingTable[]
   free: number
@@ -429,7 +438,7 @@ function AssignGuests({ table, tables, free, onMove }: {
   const { data, lang, t } = useStore()
   const de = lang === 'de'
   const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(expanded)
   const [includeSeated, setIncludeSeated] = useState(false)
   const assignments = new Map(tables.flatMap(tb => tb.guestIds.map(id => [id, tb.name] as const)))
   const candidates = open ? seatableGuests(data.guests)

@@ -81,9 +81,24 @@ export interface Guest {
 
 export type Point = { x: number; y: number }
 
+export interface Footprint {
+  shape: 'round' | 'oval' | 'rectangle' | 'square'
+  width: number
+  depth: number
+  angle: number
+}
+
+export interface Fixture {
+  id: string
+  name: string
+  position: Point
+  footprint: Footprint
+}
+
 export interface Settings {
   coupleNames: string
   weddingDate?: string // ISO
+  fixtures?: Fixture[]
   hall?: { width: number; depth: number; outline?: Point[] }
   venue?: string
   totalBudget?: number
@@ -93,6 +108,7 @@ export interface Settings {
 export interface SeatingTable {
   id: string
   name: string
+  footprint?: Footprint
   position?: Point // relative to the available floor
   capacity: number // number of seats (people)
   guestIds: string[] // ordered list of seated guest ids

@@ -1,6 +1,6 @@
 import { validOutline } from './floor'
 import { CATEGORIES, buildSeedData } from './seed'
-import { TASK_STATUSES, type AppData, type SeatingTable, type Task } from './types'
+import { TASK_STATUSES, type AppData, type Footprint, type SeatingTable, type Task } from './types'
 
 export const DATA_KEY = 'wedding-data-v1'
 export const NAME_KEY = 'wedding-user-name'
@@ -90,6 +90,13 @@ function date(value?: string) {
       new Date(value).toISOString().slice(0, 10) === value)
 }
 
+function checkFootprint(f: Footprint) {
+  check(['round', 'oval', 'rectangle', 'square'].includes(f.shape))
+  check([f.width, f.depth].every(n => Number.isFinite(n) && n >= .2 && n <= 100))
+  check(Number.isFinite(f.angle) && f.angle >= 0 && f.angle <= 360)
+  if (f.shape === 'round' || f.shape === 'square') check(f.width === f.depth)
+}
+
 function records(rows: { id: string }[]) {
   check(Array.isArray(rows))
   const ids = new Set<string>()
@@ -134,6 +141,7 @@ export function parsePlan(raw: string): AppData {
   }
   for (const t of data.seatingTables ?? []) {
     check(typeof t.name === 'string' && Number.isSafeInteger(t.capacity) && t.capacity >= 1)
+    if (t.footprint !== undefined) checkFootprint(t.footprint)
     if (t.position !== undefined) {
       check([t.position.x, t.position.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1))
     }
@@ -146,6 +154,14 @@ export function parsePlan(raw: string): AppData {
   const s = data.settings
   if (s !== undefined) {
     check(typeof s.coupleNames === 'string' && typeof s.currency === 'string')
+    if (s.fixtures !== undefined) {
+      records(s.fixtures)
+      for (const f of s.fixtures) {
+        check(!('guestIds' in f) && typeof f.name === 'string' && f.name.trim() && !data.seatingTables?.some(tb => tb.id === f.id))
+        check([f.position.x, f.position.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1))
+        checkFootprint(f.footprint)
+      }
+    }
     if (s.hall !== undefined) {
       check(s.hall.outline === undefined || validOutline(s.hall.outline))
       check([s.hall.width, s.hall.depth].every(n => Number.isFinite(n) && n >= 3 && n <= 100))
