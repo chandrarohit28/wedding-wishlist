@@ -8,6 +8,7 @@ import './styles.css'
 import './layout.css'
 import './themes.css'
 import './studio.css'
+import './lists.css'
 
 // Register service worker for PWA install + offline cache
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

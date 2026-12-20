@@ -30,6 +30,12 @@ const mk = (id: string, name: string, capacity: number, guestIds: string[] = [])
 })
 
 describe('seating plan logic', () => {
+  it('reserves space together for a family, ignoring duplicate and declined entries', () => {
+    const roster = guests.map((g,i)=>({...g, family:i===3?undefined:i?'  FAMILY Müller ':'Family Müller'}))
+    const result = autoArrange([mk('a','T1',2),mk('b','T2',2)], [...roster,roster[0]],'T','x',1,false)
+    expect(result.tables.map(t=>t.guestIds)).toEqual([['g1','g2'],['g4']])
+  })
+
   it('flags ambiguous pasted names instead of choosing one person silently', () => {
     const roster = [...guests, { ...guests[0], id: 'another' }]
     expect(parseGuestNames('Anna', roster)).toEqual({ known: [], unknown: [], ambiguous: ['Anna'] })

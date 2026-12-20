@@ -71,6 +71,7 @@ export interface Payment {
 export type GuestStatus = 'invited' | 'confirmed' | 'declined' | 'pending'
 
 export interface Guest {
+  family?: string
   id: string
   name: string
   plusOne?: number // 0/1/2

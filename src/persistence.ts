@@ -172,7 +172,8 @@ export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup')
     check(strings(p.vendor, p.notes) && date(p.dueDate))
   }
   for (const g of data.guests ?? []) {
-    fields(g, 'id name plusOne status meal table notes updatedAt updatedBy')
+    check(g.family === undefined || (typeof g.family === 'string' && g.family.trim() && g.family.length <= 80))
+    fields(g, 'id family name plusOne status meal table notes updatedAt updatedBy')
     check(typeof g.name === 'string' && g.name.trim() && strings(g.meal, g.table, g.notes))
     check(['declined', 'confirmed', 'invited', 'pending'].includes(g.status))
     check(g.plusOne === undefined || (Number.isInteger(g.plusOne) && g.plusOne >= 0 && g.plusOne <= 59))

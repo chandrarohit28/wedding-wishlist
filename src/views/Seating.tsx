@@ -1,11 +1,13 @@
 import Hall from './Hall'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
-import type { SeatingTable } from '../types'
+import { familyGroups, familyKey } from '../families'
+import { useSort } from './Sort'
+import { standard } from './Furniture'
+import type { Footprint, SeatingTable } from '../types'
 import {
   assignMap,
-  autoArrange,
   placeGuests,
   partySizes,
   partySize,
@@ -32,6 +34,13 @@ export default function Seating() {
 
   const sizes = useMemo(() => partySizes(data.guests), [data.guests])
   const [hall, setHall] = useState(false)
+  const [created,setCreated] = useState('')
+  const sort = useSort<SeatingTable>({
+    name:[t('tableName'),tb=>tb.name], shape:[lang==='de'?'Form':'Shape',tb=>tb.footprint?.shape ?? 'round'],
+    capacity:[t('tableSize'),tb=>tb.capacity],free:[t('freeSeats'),tb=>freeSeats(tb,sizes)],
+    occupied:[lang==='de'?'Belegt':'Occupied',tb=>occupiedSeats(tb,sizes)],
+  },'name')
+  const [includeWaiting,setIncludeWaiting] = useState(false)
   const [allowGrowth, setAllowGrowth] = useState(false)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -49,6 +58,7 @@ export default function Seating() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [data.guests, tables])
 
+  const autoCandidates = pool.filter(g=>includeWaiting || g.status==='confirmed')
   const seatedCount = tables.reduce((n, table) => n + occupiedSeats(table, sizes), 0)
   const seatableTotal = seatableGuests(data.guests).reduce((n, g) => n + partySize(g), 0)
   const guestLabel = (id: string) => {
@@ -69,15 +79,16 @@ export default function Seating() {
 
   // ---- table actions -----------------------------------------------------
 
-  function createTable(name: string, capacity: number) {
+  function createTable(name: string, capacity: number, footprint: Footprint) {
     const nt: SeatingTable = {
       id: uid('seat'),
       name: name.trim() || t('table'),
-      capacity,
+      capacity, footprint,
       guestIds: [],
       updatedAt: Date.now(),
       updatedBy: user,
     }
+    if (!hall) setCreated(nt.id)
     save([...tables, nt], lang === 'de' ? `+ Tisch „${nt.name}“` : `+ table "${nt.name}"`)
     setEditing(null)
     toastFor(lang === 'de' ? `Tisch „${nt.name}“ angelegt` : `Table "${nt.name}" created`)
@@ -133,18 +144,19 @@ export default function Seating() {
   }
 
   function autoSeat() {
-    const res = autoArrange(tables, data.guests, 'T', user, Date.now(), allowGrowth)
+    const res = placeGuests(tables, autoCandidates, 'T', user, Date.now(), data.guests, allowGrowth)
+    const count = autoCandidates.reduce((n,g)=>n+partySize(g),0)
     setActiveGuest(null)
     save(
       res.tables,
       lang === 'de'
-        ? `✦ ${seatableTotal - seatedCount} Plätze automatisch vergeben`
-        : `✦ ${seatableTotal - seatedCount} seats assigned automatically`,
+        ? `✦ ${count} Plätze automatisch vergeben`
+        : `✦ ${count} seats assigned automatically`,
     )
     toastFor(
       lang === 'de'
-        ? `✦ ${seatableTotal - seatedCount} platziert · ${res.newTables} neue Tische`
-        : `✦ ${seatableTotal - seatedCount} seated · ${res.newTables} new tables`,
+        ? `✦ ${count} platziert · ${res.newTables} neue Tische`
+        : `✦ ${count} seated · ${res.newTables} new tables`,
     )
   }
 
@@ -187,7 +199,7 @@ export default function Seating() {
 
       <div className="choices">
         <button className="chip" aria-pressed={!hall} onClick={() => setHall(false)}>{lang === 'de' ? 'Gäste & Tische' : 'Guests & tables'}</button>
-        <button className="chip" aria-pressed={hall} onClick={() => { setEditing(null); setHall(true) }}>{lang === 'de' ? 'Saalplan' : 'Floor plan'}</button>
+        <button className="chip" aria-pressed={hall} onClick={() => { setEditing(null); setCreated(''); setHall(true) }}>{lang === 'de' ? 'Saalplan' : 'Floor plan'}</button>
       </div>
       {!hall && editable && <>
       <div className="card seat-progress-card">
@@ -221,9 +233,13 @@ export default function Seating() {
             {lang === 'de' ? 'Bei Bedarf Tische vergrößern (bis 24 Plätze)' : 'Allow tables to expand up to 24 seats'}
           </label>
         )}
+        {pool.some(g=>g.status!=='confirmed') && <label className="seat-import-create">
+          <input type="checkbox" checked={includeWaiting} onChange={e=>setIncludeWaiting(e.target.checked)} />
+          {lang==='de'?'Auch Gäste ohne Zusage automatisch platzieren':'Auto-seat guests awaiting replies too'}
+        </label>}
         <div className="seat-toolbar">
           {pool.length > 0 && (
-            <button className="btn sm" onClick={autoSeat} disabled={seatableTotal === 0}>
+            <button className="btn sm" onClick={autoSeat} disabled={!autoCandidates.length}>
               ✦ {t('autoArrange')}
             </button>
           )}
@@ -255,7 +271,8 @@ export default function Seating() {
           </button>)}
         </div>
         <AssignGuests expanded table={table} tables={tables} free={freeSeats(table, sizes)} onMove={place} />
-      </>} /> : !editable ? tables.map(tb => <div className="card" key={tb.id}><h3>{tb.name} · {occupiedSeats(tb,sizes)}/{tb.capacity}</h3>{tb.guestIds.map(guestLabel).join(', ')}</div>) : <>
+      </>} /> : <>
+      {!!tables.length && sort.control}
       <div className="seat-tables">
         {tables.length === 0 && (
           <div className="card list empty seat-empty">
@@ -263,11 +280,12 @@ export default function Seating() {
           </div>
         )}
         {[...tables]
-          .sort((a, b) => a.name.localeCompare(b.name, lang === 'de' ? 'de' : 'en', { numeric: true }))
+          .sort(sort.compare)
           .map((tb) => (
             <TableCard
               key={tb.id}
               table={tb}
+              created={created === tb.id}
               guestOf={guestLabel}
               sizes={sizes}
               poolOptions={tables}
@@ -283,7 +301,7 @@ export default function Seating() {
           ))}
       </div>
 
-      {/* the waiting pool */}
+      {editable && <>
       <h3 className="section-title">
         {t('unseated')} · {seatableTotal - seatedCount}
       </h3>
@@ -326,17 +344,19 @@ export default function Seating() {
       </div>
 
       </>}
+      </>}
       {toast && <div role="status" className="toast">{toast}</div>}
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// Table card: round "seat ring" preview, chip rows, inline move picker
+// Table card and inline assignment controls
 // ---------------------------------------------------------------------------
 
 function TableCard({
   table,
+  created,
   guestOf,
   sizes,
   poolOptions,
@@ -351,6 +371,7 @@ function TableCard({
 }: {
   table: SeatingTable
   sizes: Map<string, number>
+  created: boolean
   guestOf: (id: string) => string
   poolOptions: SeatingTable[]
   editing: boolean
@@ -362,15 +383,19 @@ function TableCard({
   onCommit: (t: SeatingTable) => void
   onDelete: () => void
 }) {
-  const { t } = useStore()
+  const { t, access } = useStore()
+  const editable = access.seating === 'edit'
+  const card = useRef<HTMLDivElement>(null)
+  useEffect(()=>{
+    if (created) card.current?.scrollIntoView({block:'start'})
+  },[created])
   const seated = occupiedSeats(table, sizes)
   const over = Math.max(0, seated - table.capacity)
   const free = table.capacity - seated
 
   return (
-    <div className={`card seat-table ${over > 0 ? 'overseated' : ''}`}>
+    <div ref={card} className={`card seat-table ${over > 0 ? 'overseated' : ''}`}>
       <div className="seat-table-head">
-        <SeatRing seated={seated} table={table} />
         <div className="seat-table-id">
           <div className="seat-table-name">{table.name}</div>
           <div className="seat-table-meta">
@@ -381,37 +406,13 @@ function TableCard({
             )}
           </div>
         </div>
-        <div className="seat-table-actions">
+        {editable && <div className="seat-table-actions">
           <button className="btn sm" aria-label={t('edit') + ' · ' + table.name} onClick={onEdit}><Pencil size={16} aria-hidden /></button>
           <button className="btn sm danger" aria-label={t('deleteTable') + ' · ' + table.name} onClick={onDelete}><Trash2 size={16} aria-hidden /></button>
-        </div>
+        </div>}
       </div>
-
-      <div className="seat-progress">
-        <div
-          className="progress-fill"
-          style={{
-            width: table.capacity ? `${Math.min(100, (seated / table.capacity) * 100)}%` : '100%',
-            background: over > 0 ? 'var(--danger)' : undefined,
-          }}
-        />
-      </div>
-
-      <AssignGuests table={table} tables={poolOptions} free={free} onMove={onMove} />
-      {seated > 0 && (
-        <div className="seat-chips">
-          {table.guestIds.map((id) => (
-            <button
-              key={id}
-              className={`seat-chip ${activeGuest === id ? 'active' : ''}`}
-              onClick={() => onSelectGuest(id)}
-            >
-              <span className="seat-chip-avatar">{initialsOf(guestOf(id))}</span>
-              {guestOf(id)}
-            </button>
-          ))}
-        </div>
-      )}
+      <PlaceSettings table={table} sizes={sizes} selected={activeGuest} onPick={editable ? onSelectGuest : undefined} />
+      {editable && <AssignGuests expanded={created} table={table} tables={poolOptions} free={free} onMove={onMove} />}
 
       {activeGuest && (
         <SeatPicker
@@ -437,18 +438,22 @@ function AssignGuests({ table, tables, free, onMove, expanded = false }: {
   free: number
   onMove: (id: string, to: string) => void
 }) {
-  const { data, lang, t } = useStore()
+  const { data, lang, t, dispatch, userName } = useStore()
   const de = lang === 'de'
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(expanded)
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const [includeSeated, setIncludeSeated] = useState(false)
   const assignments = new Map(tables.flatMap(tb => tb.guestIds.map(id => [id, tb.name] as const)))
-  const candidates = open ? seatableGuests(data.guests)
-    .filter(g => !table.guestIds.includes(g.id) && (includeSeated || !assignments.has(g.id)) &&
-      g.name.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => Number(partySize(a) > free) - Number(partySize(b) > free) ||
-      Number(assignments.has(a.id)) - Number(assignments.has(b.id)) ||
-      partySize(b) - partySize(a) || a.name.localeCompare(b.name)) : []
+  const available = seatableGuests(data.guests).filter(g=>!table.guestIds.includes(g.id) &&
+    (includeSeated || !assignments.has(g.id)))
+  const search = familyKey(query)
+  const groups = open ? familyGroups(available).filter(group =>
+    group.some(g=>familyKey([g.family,g.name].join(' ')).includes(search)))
+    .map(group=>group.filter(g=>unconfirmed || g.status==='confirmed'))
+    .filter(group=>group.length)
+    .sort(([a],[b]) => Number(assignments.has(a.id))-Number(assignments.has(b.id)) ||
+      (a.family || a.name).localeCompare(b.family || b.name,lang)) : []
   return <div className="assign">
     <button className="btn sm" aria-expanded={open} disabled={free <= 0}
       onClick={() => setOpen(!open)}>
@@ -460,9 +465,26 @@ function AssignGuests({ table, tables, free, onMove, expanded = false }: {
         placeholder={t('search')} value={query} onChange={e => setQuery(e.target.value)} />
       <label><input type="checkbox" checked={includeSeated} onChange={e => setIncludeSeated(e.target.checked)} />
         {de ? ' Auch andere Tische anzeigen' : ' Include guests at other tables'}</label>
+      <label><input type="checkbox" checked={unconfirmed} onChange={e=>setUnconfirmed(e.target.checked)} />
+        {de?' Auch ohne Zusage':' Include awaiting replies'}</label>
       <div className="candidates">
-        {!candidates.length && <p>{de ? 'Keine passenden Gäste. Namen unter Gäste hinzufügen.' : 'No matches. Add names in Guests.'}</p>}
-        {candidates.map(g => {
+        {!groups.length && <p>{de ? 'Keine passenden Gäste. Bei Bedarf auch Gäste ohne Zusage anzeigen.' : 'No matches. Try including guests awaiting a reply.'}</p>}
+        {groups.map(group=>{
+          const family = group[0].family
+          const confirmed = group.filter(g=>g.status==='confirmed' && !assignments.has(g.id))
+          const count = confirmed.reduce((n,g)=>n+partySize(g),0)
+          return <section key={group[0].id}>
+            {family && <header><strong>{family}</strong>
+              {confirmed.length>1 && <button className="btn sm" disabled={count>free} onClick={()=>{
+                const user = userName ?? '?'
+                const next = confirmed.reduce((all,g)=>moveGuest(all,g.id,table.id,user),tables)
+                dispatch({type:'setSeatingTables', tables:next, user, message:family+' → '+table.name})
+                setQuery('')
+                if(count===free) setOpen(false)
+              }}>{count>free ? (de?'Zu wenig Platz':'Too few seats') :
+                (de?'Zusagen platzieren':'Seat confirmed')} · {count}</button>}
+            </header>}
+          {group.map(g => {
           const from = assignments.get(g.id)
           const size = partySize(g)
           return <button key={g.id} disabled={size > free} onClick={() => {
@@ -470,11 +492,11 @@ function AssignGuests({ table, tables, free, onMove, expanded = false }: {
             setQuery('')
             if (size === free) setOpen(false)
           }}>
-            <span>{g.name}{size > 1 && ' +' + (size - 1)}{from && ' · ' + from}</span>
+            <span>{g.name}{size > 1 && ' +' + (size - 1)}{from && ' · ' + from}<small>{t(g.status)}</small></span>
             <b>{size > free ? (de ? 'Zu wenig Platz' : 'Too large') :
               from ? (de ? 'Verschieben' : 'Move here') : (de ? 'Platzieren' : 'Seat here')}</b>
           </button>
-        })}
+        })}</section>})}
       </div>
     </>}
   </div>
@@ -538,51 +560,42 @@ function SeatPicker({
 }
 
 // ---------------------------------------------------------------------------
-// The little round table: seats placed around the edge
+// Number seats clockwise from the head of the table
 // ---------------------------------------------------------------------------
 
-function SeatRing({ table, seated }: { table: SeatingTable; seated: number }) {
-  const n = Math.min(60, Math.max(1, table.capacity))
-  const cx = 28
-  const cy = 28
-  const r = 22
-  const over = Math.max(0, seated - table.capacity)
-  const seats = Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2
-    return [cx + r * Math.cos(a), cy + r * Math.sin(a), i] as const
-  })
-  return (
-    <svg className="seat-ring" width={56} height={56} aria-hidden>
-      <circle
-        cx={cx}
-        cy={cy}
-        r={r}
-        fill="color-mix(in srgb, var(--accent-soft) 45%, transparent)"
-        stroke="var(--line)"
-        strokeWidth={1}
-        strokeDasharray={n > 1 ? '3 4' : undefined}
-      />
-      {seats.map(([x, y, i]) => (
-        <circle
-          key={i}
-          cx={x}
-          cy={y}
-          r={i < seated ? 3.6 : 2.2}
-          fill={i < seated ? 'var(--accent)' : 'var(--line)'}
-        />
-      ))}
-      {over > 0 && (
-        <text x={cx} y={cy + 4} textAnchor="middle" fontSize={12} fontWeight={800} fill="var(--danger)">
-          +{over}
-        </text>
-      )}
-    </svg>
-  )
+function PlaceSettings({table,sizes,selected,onPick}:{
+  table: SeatingTable; sizes: Map<string,number>; selected: string|null; onPick?: (id:string)=>void
+}) {
+  const {data,lang}=useStore()
+  const names = new Map(data.guests.map(g=>[g.id,g]))
+  const places = table.guestIds.flatMap(id=>Array.from({length:sizes.get(id) ?? 1},(_,i)=>({id,i})))
+  const n = Math.max(Math.min(60,table.capacity),places.length)
+  const shape = table.footprint?.shape ?? 'round'
+  const round = shape === 'round' || shape === 'oval'
+  const ends = shape !== 'rectangle' && n >= 4 ? 1 : 0
+  const right = Math.ceil((n-2*ends)/2)
+  const left = n-2*ends-right
+  function place(index:number) {
+    const seat = places[index]
+    const g = seat && names.get(seat.id)
+    const extras = g?.plusOne ?? 0
+    return <button key={index} className={'place' + (g?' occupied':'') + (g?.id===selected?' selected':'')}
+      disabled={!g || !onPick} onClick={()=>onPick?.(seat.id)}>
+      <small>{index+1}</small>
+      {g ? <span>{seat.i ? '+'+seat.i+' · '+g.name : g.name+(extras?' +'+extras:'')}
+        {g.family && <em>{g.family}</em>}</span> : (lang==='de'?'Frei':'Free')}
+    </button>
+  }
+  return <div className={'place-chart '+shape}>
+    {!!ends && <div className="end-place">{place(0)}</div>}
+    <div className="side-places">{Array.from({length:left},(_,i)=>place(n-1-i))}</div>
+    <div className={'table-surface'+(round?' curved':'')}><strong>{table.name}</strong>
+      <small>{places.length} / {table.capacity}</small>
+    </div>
+    <div className="side-places">{Array.from({length:right},(_,i)=>place(ends+i))}</div>
+    {!!ends && <div className="end-place">{place(ends+right)}</div>}
+  </div>
 }
-
-// ---------------------------------------------------------------------------
-// Table editor: name + capacity presets
-// ---------------------------------------------------------------------------
 
 function TableEditor({
   table,
@@ -595,13 +608,14 @@ function TableEditor({
   table?: SeatingTable
   prefix?: string
   suggested?: number
-  onCreate?: (name: string, capacity: number) => void
+  onCreate?: (name: string, capacity: number, footprint: Footprint) => void
   onUpdate?: (t: SeatingTable) => void
   onCancel: () => void
 }) {
   const { t, lang, data, userName } = useStore()
   const isNew = !table
   const [name, setName] = useState(table?.name ?? prefix ?? 'T')
+  const [shape,setShape]=useState<Footprint['shape']>(table?.footprint?.shape ?? 'round')
   const [capacity, setCapacity] = useState(table?.capacity ?? suggested ?? 8)
 
   const duplicate = data.seatingTables?.some(x => x.id !== table?.id && x.name.toLowerCase() === name.trim().toLowerCase())
@@ -612,8 +626,13 @@ function TableEditor({
   function commit() {
     if (duplicate || invalid || !name.trim()) return
     const clean = name.trim()
-    if (isNew && onCreate) onCreate(clean, Math.max(1, capacity))
-    else if (onUpdate && table) onUpdate({ ...table, name: clean, capacity, updatedBy: userName ?? '?', updatedAt: Date.now() })
+    const previous = table?.footprint ?? standard
+    const footprint = shape===previous.shape ? previous : {
+      shape, angle: previous.angle, width: shape==='rectangle'||shape==='oval'?2.4:1.8,
+      depth: shape==='rectangle'||shape==='oval'?1.2:1.8,
+    }
+    if (isNew && onCreate) onCreate(clean, Math.max(1, capacity),footprint)
+    else if (onUpdate && table) onUpdate({ ...table, name: clean, capacity, footprint, updatedBy: userName ?? '?', updatedAt: Date.now() })
   }
 
   return (
@@ -628,6 +647,14 @@ function TableEditor({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
         />
+      </label>
+      <label className="field"><span>{lang==='de'?'Tischform':'Table shape'}</span>
+        <select value={shape} onChange={e=>setShape(e.target.value as Footprint['shape'])}>
+          <option value="round">{lang==='de'?'Rund':'Round'}</option>
+          <option value="rectangle">{lang==='de'?'Rechteckig':'Rectangle'}</option>
+          <option value="square">{lang==='de'?'Quadratisch':'Square'}</option>
+          <option value="oval">Oval</option>
+        </select>
       </label>
       <div className="field">
         <span>{t('tableSize')} · {capacity} {t('seats')}</span>

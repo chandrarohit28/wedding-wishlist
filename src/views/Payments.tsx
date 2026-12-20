@@ -1,3 +1,5 @@
+import { useSort } from './Sort'
+import { ChevronDown } from 'lucide-react'
 import Templates from './Templates'
 import { uid } from '../seating'
 import { useState } from 'react'
@@ -30,10 +32,17 @@ export default function Payments() {
   const [filter, setFilter] = useState<'all' | 'overdue' | PaymentStatus>('all')
   const { paid, remaining, total, unknown } = paymentTotals(data.payments)
   const labels = { all: t('all'), overdue: t('overdueTasks'), ...statusLabel }
+  const sort = useSort<Payment>({
+    smart:[de?'Offene zuerst':'Unpaid first',p=>p.name],
+    name:[t('title'),p=>p.name], vendor:[t('vendor'),p=>p.vendor],
+    due:[t('dueDate'),p=>p.dueDate], status:[t('status'),paymentStatusOf],
+    total:[t('total'),p=>p.amount], paid:[t('paidAmount'),paymentPaid],
+    remaining:[t('remaining'),p=>p.amount == null ? undefined : paymentRemaining(p)],
+  },'smart',(a,b)=>Number(paymentStatusOf(a)==='paid')-Number(paymentStatusOf(b)==='paid') || byDeadline(a,b))
   const matches = data.payments.filter(p => [p.name, p.vendor, p.notes]
     .some(field => field?.toLowerCase().includes(query.trim().toLowerCase())))
   const rows = matches.filter(p => filter === 'all' || (filter === 'overdue' ? overdue(p) : paymentStatusOf(p) === filter))
-    .sort((a, b) => Number(paymentStatusOf(a) === 'paid') - Number(paymentStatusOf(b) === 'paid') || byDeadline(a, b))
+    .sort(sort.compare)
   const budget = data.settings.totalBudget
 
   function clearFilters() {
@@ -85,6 +94,7 @@ export default function Payments() {
           ))}
         </div>
       </div>}
+      {!!data.payments.length && sort.control}
       <div className="card list">
         {rows.length === 0 && <div className="empty">
           {t('noItems')} {data.payments.length > 0 && <button className="btn" onClick={clearFilters}>{t('all')}</button>}
@@ -112,11 +122,13 @@ function PaymentRow({ p }: { p: Payment }) {
   }
 
   return (
-    <div className={'pay ' + (status === 'paid' ? 'is-paid' : '')}>
-      <div className="pay-top">
+    <details className={'pay ' + (status === 'paid' ? 'is-paid' : '')}>
+      <summary className="pay-top">
         <span className="pay-name">{p.name}</span>
         <span className={'pay-badge ' + status}>{statusLabel[status]}</span>
-      </div>
+        <strong>{p.amount == null ? (de?'Preis offen':'Price pending') : money(p.amount)}</strong>
+        <ChevronDown size={16} aria-hidden />
+      </summary>
       {p.vendor && <div className="pay-vendor">{p.vendor}</div>}
       {p.notes && <div className="pay-vendor">{p.notes}</div>}
       {p.dueDate && <div className={'pay-due-date ' + (overdue(p) ? 'plan-warning' : '')}>
@@ -158,7 +170,7 @@ function PaymentRow({ p }: { p: Payment }) {
           {p.amount != null && ' Max. ' + money(remaining)}
         </div>}
       </>}
-    </div>
+    </details>
   )
 }
 

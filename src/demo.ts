@@ -18,7 +18,7 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
       ] },
     tasks: starterTasks(lang,'Alex',weddingDate).map((t,i) => ({...t, assignee:i%2?'Alex':'Sam',
       status:i<5?'done':i<7?'in-progress':'not-started', time:i===14?'18:00':i===15?'09:30':undefined})),
-    guests: guests.map((name,i) => ({...stamp,id:'g'+i,name,status:i<17?'confirmed':i===19?'declined':'invited',plusOne:i%7===0?1:0})),
+    guests: guests.map((name,i) => ({...stamp,id:'g'+i,name,family:i<4?'Family Müller':i<8?'Family Rao':i>=16?'Family Lopez':undefined,status:i<17?'confirmed':i===19?'declined':'invited',plusOne:i%7===0?1:0})),
     seatingTables: Array.from({length:4},(_,i)=>({...stamp,id:'t'+i,name:'T'+(i+1),capacity:6,
       guestIds:guests.slice(i*4,i*4+4).map((_,j)=>'g'+(4*i+j)),position:{x:i%2 ? .8 : .2,y:i<2?.28:.74},
       footprint:{shape:i%2?'rectangle':'round',width:i%2?2.6:1.9,depth:i%2?1.2:1.9,angle:i===3?25:0}})),

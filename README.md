@@ -38,7 +38,9 @@ The welcome screen offers **Test the app** in an isolated in-memory demo. Reload
 - A guest represents a party of up to 60 people. Auto-arrange places parties together, excludes declined invitations and adds tables as needed. Increasing capacity is opt-in. Review the actual venue layout before confirming the arrangement.
 
 - Link tasks to either timeline day. Unlinking keeps the original task and deadline.
-- In Seating plan, select a table to assign guests. In Floor plan, edit room corners, table dimensions, rotation and fixtures in 2D. Switch to 3D to orbit and zoom with WebGL.
+- In Guests, add an individual or enter a family together. Each person has a separate RSVP and meal. Reuse a family label to add relatives later. Use distinct labels for households with the same surname.
+- In Seating plan, choose a table shape, then assign individuals or seat the confirmed members of a family together. Automatic seating includes guests awaiting replies only when selected. In Floor plan, edit room corners, dimensions, rotation and fixtures in 2D. Switch to 3D to orbit, zoom or see the room from guest height with WebGL.
+- Use Sort by and the direction button on lists. Open a payment to see its details and controls. Task ideas stay collapsed until selected.
 - Layout warnings use rotated footprints and 64-sided approximations for curved shapes. The walking gap defaults to 0.9 m after allowing 0.5 m per table edge for chairs. This is an adjustable estimate. Check actual routes and clearance at the venue.
 
 ## Storage and deployment

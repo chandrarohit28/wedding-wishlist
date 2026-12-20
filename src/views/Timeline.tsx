@@ -1,3 +1,4 @@
+import { useTaskSort } from './Sort'
 import { useState } from 'react'
 import { Pencil, Unlink } from 'lucide-react'
 import { useStore } from '../store'
@@ -9,6 +10,7 @@ import Templates from './Templates'
 
 export default function Timeline() {
   const { data, lang, t, userName, dispatch } = useStore()
+  const sort = useTaskSort(true)
   const de = lang === 'de'
   const date = data.settings.weddingDate
   const [editing, setEditing] = useState('')
@@ -32,10 +34,11 @@ export default function Timeline() {
     <p className="view-sub">{de
       ? 'Verknüpft bestehende Aufgaben oder plant neue. Änderungen werden unter Aufgaben übernommen. Beim Lösen der Verknüpfung bleibt die Aufgabe erhalten.'
       : 'Link a task or add a new one. Edits appear in Tasks, and unlinking keeps the original task.'}</p>
+    {sort.control}
     <div className="days">
       {days.map(day => {
         const items = data.tasks.filter(task => dayFor(task) === day.id)
-          .sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+          .sort(sort.compare)
         return <section className="card" key={day.id}>
           <div className="day-head">
             <span>{day.date && fmtDate(day.date, lang)}</span>

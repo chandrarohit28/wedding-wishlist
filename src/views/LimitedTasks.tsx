@@ -1,14 +1,17 @@
+import { useTaskSort } from './Sort'
 import { useStore } from '../store'
 import { TASK_STATUSES, type TaskStatus } from '../types'
 
 export default function LimitedTasks() {
   const { data, userName, access, t, dispatch } = useStore()
+  const sort = useTaskSort()
   const editable = access.tasks === 'assigned-edit'
   const user = userName ?? ''
   return <section className="view">
     <h2 className="view-title">{t('tasks')}</h2>
     {!data.tasks.length && <p>{t('noItems')}</p>}
-    {data.tasks.map(task => <article className="card" key={task.id}>
+    {sort.control}
+    {[...data.tasks].sort(sort.compare).map(task => <article className="card" key={task.id}>
       <h3 className="task-title">{task.title}</h3>
       <p>{[task.assignee, task.dueDate, task.time].filter(Boolean).join(' · ')}</p>
       <select className="task-status" disabled={!editable} aria-label={t('status') + ' · ' + task.title}

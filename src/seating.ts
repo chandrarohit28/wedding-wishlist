@@ -1,3 +1,4 @@
+import { familyGroups } from './families'
 import type { Guest, SeatingTable } from './types'
 
 /** A fresh, collision-safe id for a seating table. */
@@ -77,13 +78,15 @@ export function placeGuests(
   const sizes = partySizes(roster)
   const seated = assignMap(ts)
   const used = new Map(ts.map(t => [t.id, occupiedSeats(t, sizes)]))
-  const waiting = seatableGuests(candidates).sort((a, b) =>
-    partySize(b) - partySize(a) || a.name.localeCompare(b.name))
+  const unique = new Map(seatableGuests(candidates).map(g=>[g.id,g]))
+  const groups = familyGroups([...unique.values()].filter(g=>!seated.has(g.id)))
+  const count = (group:Guest[]) => group.reduce((sum,g)=>sum+partySize(g),0)
+  const waiting = groups.flatMap(group=> count(group)<=60 ? [group] : group.map(g=>[g]))
+    .sort((a,b)=>count(b)-count(a) || a[0].name.localeCompare(b[0].name))
   let placed = 0
   let grew = false
-  for (const guest of waiting) {
-    if (seated.has(guest.id)) continue
-    const size = partySize(guest)
+  for (const group of waiting) {
+    const size = count(group)
     let target: SeatingTable | undefined
     let bestFree = -Infinity
     for (const table of ts) {
@@ -113,12 +116,11 @@ export function placeGuests(
       }
       ts.push(target)
     }
-    target.guestIds.push(guest.id)
+    target.guestIds.push(...group.map(g=>g.id))
     target.updatedAt = now
     target.updatedBy = user
     used.set(target.id, (used.get(target.id) ?? 0) + size)
-    seated.set(guest.id, target.id)
-    placed++
+    placed += group.length
   }
   return { tables: ts, placed, newTables: ts.length - tables.length, grew }
 }

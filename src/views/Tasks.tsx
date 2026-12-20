@@ -2,7 +2,7 @@ import Templates from './Templates'
 import { BookOpen, ChevronRight, Plus } from 'lucide-react'
 import { uid } from '../seating'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { taskOrder } from '../planning'
+import { useTaskSort } from './Sort'
 import './planning.css'
 import { useStore } from '../store'
 import { categoriesFor } from '../seed'
@@ -44,7 +44,6 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     setCustom('')
     setStarter(false)
     setEditingId(null)
-    window.scrollTo(0, 0)
   }
   const [editingId, setEditingId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -99,14 +98,8 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
     return true
   }
 
-  const rows = useMemo(
-    () =>
-      data.tasks
-        .filter(matches)
-        .sort(taskOrder),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data.tasks, cat, filter, onlyMine, query, userName],
-  )
+  const sort = useTaskSort()
+  const rows = data.tasks.filter(matches).sort(sort.compare)
 
   const setTaskStatus = (task: Task, status: TaskStatus) => {
     if (task.status === status) return
@@ -242,6 +235,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         })}
       </div>
 
+      {sort.control}
       <div className="task-progress">
         <div className="task-progress-head">
           <span>

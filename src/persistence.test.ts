@@ -13,6 +13,14 @@ const plan = {
 const state = { data: plan, lang: 'en' as const, userName: 'Sam' }
 
 describe('Planner storage', () => {
+  it('keeps household names in backups and shared submissions', () => {
+    const saved={...plan,guests:[{...guest,family:'Family Müller'}]}
+    for(const mode of ['backup','submission'] as const){
+      expect(parsePlan(JSON.stringify(saved), mode).guests[0].family).toBe('Family Müller')
+      expect(()=>parsePlan(JSON.stringify({...plan,guests:[{...guest,family:'  '}]}),mode)).toThrow()
+    }
+  })
+
   it('validates timeline times, room dimensions and table positions', () => {
     const saved = {
       ...plan, tasks: [{ ...task, time: '19:30' }],

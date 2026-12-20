@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import { familyGroups, familyKey } from '../families'
+import { useSort } from './Sort'
 import { Trash2 } from 'lucide-react'
 import { assignMap, freeSeats, initialsOf, moveGuest, partySize, partySizes, uid } from '../seating'
 import './guests.css'
@@ -12,9 +14,9 @@ export default function Guests() {
   const { data, t, lang, dispatch, userName, access } = useStore()
   const editable = access.guests === 'edit'
   const [editing, setEditing] = useState<Guest | 'new' | null>(null)
+  const [addingFamily,setAddingFamily] = useState(false)
   const [filter, setFilter] = useState<GuestStatus | 'all'>('all')
   const [query, setQuery] = useState('')
-  if (access.guests === 'none') return null
   const search = query.trim().toLowerCase()
   const assignments = new Map<string, string>()
   for (const table of access.seating === 'none' ? [] : data.seatingTables ?? []) {
@@ -29,22 +31,34 @@ export default function Guests() {
     declined: t('declined'),
   }
 
+  const de = lang === 'de'
+  const familyLabel = de ? 'Familie' : 'Family'
+  const sort = useSort<Guest>({
+    family:[familyLabel,g=>g.family || g.name], name:['Name',g=>g.name],
+    status:[t('status'),g=>STATUS_ORDER.indexOf(g.status)], meal:[t('meal'),g=>g.meal],
+    ...(access.seating !== 'none' ? {table:[t('table'), (g:Guest)=>assignments.get(g.id)] as [string,(g:Guest)=>string|undefined]}:{}),
+    updated:[t('lastChanged'),g=>-g.updatedAt],
+  },'family')
+  if (access.guests === 'none') return null
   const filtered = data.guests
     .filter((g) => (filter === 'all' ? true : g.status === filter))
-    .filter(g => !search || [g.name, g.meal, g.notes, assignments.get(g.id)]
+    .filter(g => !search || [g.name, g.family, g.meal, g.notes, assignments.get(g.id)]
       .some(value => value?.toLowerCase().includes(search)))
-    .sort((a, b) => {
-      const rank = (s: GuestStatus) => STATUS_ORDER.indexOf(s)
-      return rank(a.status) - rank(b.status) || a.name.localeCompare(b.name)
-    })
+    .sort(sort.compare)
+  const families = familyGroups(data.guests).filter(group=>group[0].family)
+  const totals = new Map(families.map(group=>[familyKey(group[0].family!),group]))
 
   return (
     <div className="view">
       <div className="view-head">
         <h2 className="view-title">{t('guests')}</h2>
-        {editable && <button className="btn primary" onClick={() => setEditing('new')}>
+        {editable && <div className="choices">
+        <button className="btn primary" onClick={()=>{setAddingFamily(true);setEditing(null)}}>
+          + {de?'Familie hinzufügen':'Add family'}
+        </button>
+        <button className="btn" onClick={() => {setAddingFamily(false);setEditing('new')}}>
           + {t('addGuest')}
-        </button>}
+        </button></div>}
       </div>
 
       <div className="card guest-summary">
@@ -77,6 +91,8 @@ export default function Guests() {
         ))}
       </div>
 
+      <datalist id="families">{families.map(([g])=><option key={g.id} value={g.family} />)}</datalist>
+      {editable && addingFamily && <FamilyForm onDone={()=>{setAddingFamily(false);setFilter('all');setQuery('')}} />}
       {editable && editing && <GuestForm
         key={editing === 'new' ? 'new' : editing.id}
         original={editing === 'new' ? undefined : editing}
@@ -89,11 +105,19 @@ export default function Guests() {
         }}
       />}
 
+      {!!data.guests.length && sort.control}
       <div className="card list">
         {filtered.length === 0 && <div className="empty">
           {data.guests.length ? (lang === 'de' ? 'Keine passenden Gäste' : 'No matching guests') : t('noItems')}
         </div>}
-        {filtered.map(g => {
+        {(sort.key==='family' ? familyGroups(filtered) : filtered.map(g=>[g])).map(group=>{
+          const first = group[0]
+          const family = sort.key==='family' && first.family && totals.get(familyKey(first.family))
+          return <section className={family?'household':''} key={first.id}>
+            {family && <header><strong>{first.family}</strong>
+              <span>{family.filter(g=>g.status==='confirmed').length}/{family.length} {t('confirmed')}</span>
+            </header>}
+            {group.map(g => {
           const lastUser = g.updatedBy === userName ? t('you') : g.updatedBy
           const seatTable = assignments.get(g.id)
           const initials = initialsOf(g.name)
@@ -103,6 +127,7 @@ export default function Guests() {
               <div className="guest-info">
                 <div className="guest-name">{g.name}</div>
                 <div className="guest-meta">
+                  {!family && g.family && <>{g.family} · </>}
                   {seatTable && <>🪑 {t('guestSeatedMsg')} {seatTable} · </>}
                   {(g.plusOne ?? 0) > 0 && <>+{g.plusOne} · </>}
                   {g.meal && <>🍽 {g.meal} · </>}
@@ -130,7 +155,7 @@ export default function Guests() {
                     </option>
                   ))}
                 </select>
-                <button className="btn sm" onClick={() => setEditing(g)}>{t('edit')}</button>
+                <button className="btn sm" onClick={() => {setAddingFamily(false);setEditing(g);window.scrollTo(0,0)}}>{t('edit')}</button>
                 <button
                   className="btn sm danger"
                   aria-label={`${t('delete')} · ${g.name}`}
@@ -142,7 +167,7 @@ export default function Guests() {
               </div> : <span className="status-select">{statusLabel[g.status]}</span>}
             </div>
           )
-        })}
+        })}</section>})}
       </div>
     </div>
   )
@@ -157,6 +182,7 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
   const [initialTable] = useState(currentTable)
   const [name, setName] = useState(original?.name ?? '')
   const [table, setTable] = useState(currentTable ?? '')
+  const [family,setFamily]=useState(original?.family ?? '')
   const [meal, setMeal] = useState(original?.meal ?? '')
   const [notes, setNotes] = useState(original?.notes ?? '')
   const [status, setStatus] = useState<GuestStatus>(original?.status ?? 'invited')
@@ -174,6 +200,7 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
     const user = userName ?? '?'
     const guest: Guest = {
       id: original?.id ?? uid('guest'),
+      family: family.trim() || undefined,
       name: name.trim(), meal: meal.trim() || undefined, notes: notes.trim() || undefined,
       plusOne, status, updatedAt: Date.now(), updatedBy: user,
     }
@@ -193,6 +220,9 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
       <label className="field">
         <span>Name</span>
         <input value={name} onChange={e => setName(e.target.value)} autoFocus required />
+      </label>
+      <label className="field"><span>{lang==='de'?'Familie (optional)':'Family (optional)'}</span>
+        <input list="families" maxLength={80} value={family} onChange={e=>setFamily(e.target.value)} />
       </label>
       {duplicate && <small>{lang === 'de' ? 'Dieser Name ist bereits auf der Liste.' : 'This name is already on the list.'}</small>}
       <div className="field-row">
@@ -255,4 +285,50 @@ function Chip({
       {children}
     </button>
   )
+}
+function FamilyForm({onDone}:{onDone:()=>void}) {
+  const {lang,t,userName,dispatch,data}=useStore()
+  const de=lang==='de'
+  const blank=()=>({id:uid('guest'),name:'',meal:'',status:'invited' as GuestStatus})
+  const [rows,setRows]=useState(()=>[blank(),blank()])
+  const [family,setFamily]=useState('')
+  const existing=data.guests.find(g=>g.family && familyKey(g.family)===familyKey(family))?.family
+  const ready=!!family.trim() && rows.every(g=>g.name.trim())
+  return <form className="card family-form" onSubmit={e=>{
+    e.preventDefault()
+    if(!ready) return
+    const user=userName ?? '?'
+    for(const row of rows) dispatch({type:'addGuest',user,guest:{
+      ...row,family:existing ?? family.trim(),name:row.name.trim(),meal:row.meal.trim()||undefined,
+      updatedAt:Date.now(),updatedBy:user,
+    }})
+    onDone()
+  }}>
+    <label className="field"><span>{de?'Familienname':'Family name'}</span>
+      <input autoFocus required maxLength={80} list="families" placeholder={de?'Familie Alex Müller':'Family Alex Müller'}
+        value={family} onChange={e=>setFamily(e.target.value)} />
+    </label>
+    {existing && <p>{de?'Mitglieder hinzufügen zu':'Adding members to'} {existing}</p>}
+    {rows.map((row,i)=>{
+      const change=(patch:Partial<typeof row>)=>setRows(rows.map(g=>g.id===row.id?{...g,...patch}:g))
+      return <div key={row.id} className="family-member">
+        <label className="field"><span>{de?'Person':'Member'} {i+1}</span>
+          <input required value={row.name} onChange={e=>change({name:e.target.value})} />
+        </label>
+        <label className="field"><span>{t('status')}</span>
+          <select value={row.status} onChange={e=>change({status:e.target.value as GuestStatus})}>
+            {STATUS_ORDER.map(s=><option key={s} value={s}>{t(s)}</option>)}
+          </select>
+        </label>
+        <label className="field"><span>{t('meal')}</span>
+          <input value={row.meal} onChange={e=>change({meal:e.target.value})} />
+        </label>
+        <button type="button" className="btn sm" disabled={rows.length===1} aria-label={t('delete')+' '+(i+1)}
+          onClick={()=>setRows(rows.filter(g=>g.id!==row.id))}><Trash2 size={16}/></button>
+      </div>
+    })}
+    <button className="btn" type="button" onClick={()=>setRows([...rows,blank()])}>+ {de?'Person hinzufügen':'Add member'}</button>
+    <div className="form-actions"><button type="button" className="btn" onClick={onDone}>{t('cancel')}</button>
+      <button className="btn primary" disabled={!ready}>{de?'Familie speichern':'Save family'}</button></div>
+  </form>
 }

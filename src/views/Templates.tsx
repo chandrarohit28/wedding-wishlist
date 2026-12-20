@@ -67,7 +67,7 @@ export default function Templates({ payments = false, day, chapter, onAdded }: {
     onAdded?.()
   }
 
-  return <details className="card ideas" open={!!chapter || (payments && !data.payments.length)}>
+  return <details className="card ideas" open={chapter === 'starter' || (payments && !data.payments.length)}>
     <summary>{day || chapter ? (de ? 'Ideen' : 'Ideas') : (de ? 'Vorlagen entdecken' : 'Explore templates')}</summary>
     {payments && <div className="choices">
       {expenses.map(([name], i) => ({ id: String(i), name: local(name) }))
