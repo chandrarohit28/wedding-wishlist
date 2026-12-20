@@ -1,3 +1,4 @@
+import { buildSeedData } from './seed'
 import { useRef, useState } from 'react'
 import { useStore } from './store'
 import { downloadPlan, parsePlan } from './persistence'
@@ -42,6 +43,16 @@ export function BackupControls() {
     <button className="btn sm" type="button" onClick={() => input.current?.click()}>
       {en ? 'Restore backup' : 'Wiederherstellen'}
     </button>
+    <button className="btn sm danger" type="button" onClick={() => {
+      const warning = en
+        ? 'Replace the saved plan with an empty plan? A backup will download first. Only your profile and preferences will remain.'
+        : 'Gespeicherten Plan leeren? Zuerst wird eine Sicherung heruntergeladen. Nur Profil und Einstellungen zur Anzeige bleiben erhalten.'
+      if (!window.confirm(warning)) return
+      downloadPlan(JSON.stringify(data))
+      const issue = restore(buildSeedData())
+      if (!issue) window.location.reload()
+      else setError(en ? 'Could not reset. Check storage and reload.' : 'Zurücksetzen fehlgeschlagen. Speicher prüfen und neu laden.')
+    }}>{en ? 'Start fresh' : 'Neu anfangen'}</button>
     <input ref={input} type="file" hidden style={{ display: 'none' }} accept=".json,application/json"
       onChange={event => {
         const file = event.target.files?.[0]

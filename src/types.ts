@@ -1,4 +1,5 @@
 export type CategoryId =
+  | `section:${string}`
   | `custom:${string}`
   | 'organisieren'
   | 'kuchen'
@@ -7,6 +8,7 @@ export type CategoryId =
   | 'deko'
   | 'kurz-davor'
   | 'mitbringen'
+  | 'eve'
   | 'am-tag'
   | 'sonstiges'
 
@@ -37,6 +39,10 @@ export interface Task {
   notes?: string
   status: TaskStatus
   category: CategoryId
+  timelineDay?: 'eve' | 'am-tag' | 'hidden'
+  time?: string
+  assigneeId?: string
+  priority?: 'low' | 'medium' | 'high'
   assignee?: string
   dueDate?: string // ISO yyyy-mm-dd
   important?: boolean
@@ -65,6 +71,8 @@ export interface Payment {
 export type GuestStatus = 'invited' | 'confirmed' | 'declined' | 'pending'
 
 export interface Guest {
+  family?: string
+  child?: boolean
   id: string
   name: string
   plusOne?: number // 0/1/2
@@ -76,9 +84,27 @@ export interface Guest {
   updatedBy: string
 }
 
+export type Point = { x: number; y: number }
+
+export interface Footprint {
+  shape: 'round' | 'oval' | 'rectangle' | 'square'
+  width: number
+  depth: number
+  angle: number
+}
+
+export interface Fixture {
+  id: string
+  name: string
+  position: Point
+  footprint: Footprint
+}
+
 export interface Settings {
   coupleNames: string
   weddingDate?: string // ISO
+  fixtures?: Fixture[]
+  hall?: { width: number; depth: number; outline?: Point[] }
   venue?: string
   totalBudget?: number
   currency: string
@@ -87,8 +113,11 @@ export interface Settings {
 export interface SeatingTable {
   id: string
   name: string
+  footprint?: Footprint
+  position?: Point // relative to the available floor
   capacity: number // number of seats (people)
-  guestIds: string[] // ordered list of seated guest ids
+  guestIds: string[] // parties assigned to this table
+  seats?: (string | null)[] // clockwise place keys, including deliberate gaps
   updatedAt: number
   updatedBy: string
 }
@@ -104,6 +133,7 @@ export interface ActivityItem {
 }
 
 export interface AppData {
+  sections?: Category[]
   tasks: Task[]
   payments: Payment[]
   guests: Guest[]

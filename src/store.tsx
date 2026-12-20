@@ -1,3 +1,8 @@
+import { partySizes, reconcileSeats } from './seating'
+import { buildSeedData } from './seed'
+import { demo, demoPlan } from './demo'
+import { adminAccess, type Access } from './access'
+import { ApiError, request, type Person, type Snapshot } from './workspace'
 import {
   createContext,
   useContext,
@@ -13,6 +18,7 @@ import type {
   ActivityItem,
   ActivityKind,
   AppData,
+  Category,
   Guest,
   Payment,
   SeatingTable,
@@ -30,7 +36,8 @@ type State = {
   userName: string | null
 }
 
-type Action =
+export type Action =
+  | { type: 'setSections'; sections: Category[]; tasks: Task[]; user: string }
   | { type: 'setTaskStatus'; id: string; status: TaskStatus; user: string }
   | { type: 'addTask'; task: Task; user: string }
   | { type: 'updateTask'; task: Task; user: string }
@@ -65,6 +72,10 @@ export function reducer(state: State, action: Action): State {
     if (!Number.isInteger(companions) || companions < 0 || companions > 59) return state
   }
   switch (action.type) {
+    case 'setSections': {
+      const data = { ...state.data, tasks: action.tasks, sections: action.sections }
+      return { ...state, data: log(data, user, en ? 'Updated task sections' : 'Aufgabenbereiche geändert', 'task') }
+    }
     case 'setTaskStatus': {
       const task = state.data.tasks.find((t) => t.id === action.id)
       if (!task || task.status === action.status) return state
@@ -174,14 +185,20 @@ export function reducer(state: State, action: Action): State {
         : { ...state, data }
     }
     case 'setSeatingTables': {
-      const previous = new Map(state.data.seatingTables?.map(t => [t.id, t.capacity]))
+      const previous = new Map(state.data.seatingTables?.map(t => [t.id, t]))
       if (action.tables.some(t => !Number.isInteger(t.capacity) || t.capacity < 1 ||
-          t.capacity > Math.max(60, previous.get(t.id) ?? 0))) return state
-      const data = { ...state.data, seatingTables: action.tables }
+          t.capacity > Math.max(60, previous.get(t.id)?.capacity ?? 0))) return state
+      const sizes=partySizes(state.data.guests)
+      const seatingTables=action.tables.map(table=>{
+        const prior=previous.get(table.id)
+        return table===prior ? table : reconcileSeats(table,sizes,prior)
+      })
+      const data = { ...state.data, seatingTables }
       return { ...state, data: log(data, user, action.message, 'seating') }
     }
     case 'updateSettings': {
       const data = { ...state.data, settings: { ...state.data.settings, ...action.settings } }
+      if (!state.userName) return { ...state, data }
       return { ...state, data: log(data, user, en ? 'Updated settings' : 'Einstellungen aktualisiert', 'system') }
     }
     case 'setLang':
@@ -194,8 +211,9 @@ export function reducer(state: State, action: Action): State {
 }
 
 function withoutGuest(data: AppData, id: string, user: string) {
+  const sizes=partySizes(data.guests)
   return (data.seatingTables ?? []).map(t => t.guestIds.includes(id)
-    ? { ...t, guestIds: t.guestIds.filter(g => g !== id), updatedAt: Date.now(), updatedBy: user }
+    ? reconcileSeats({ ...t, guestIds: t.guestIds.filter(g => g !== id), updatedAt: Date.now(), updatedBy: user },sizes,t)
     : t)
 }
 
@@ -204,7 +222,7 @@ function loadInitial(data: AppData): State {
   let userName: string | null = null
   try {
     lang = localStorage.getItem('wedding-lang') === 'en' ? 'en' : 'de'
-    userName = localStorage.getItem(NAME_KEY)
+    userName = demo ? 'Alex' : localStorage.getItem(NAME_KEY)
   } catch {
     lang = 'de'
   }
@@ -212,6 +230,11 @@ function loadInitial(data: AppData): State {
 }
 
 export interface Store {
+  access: Access
+  memberId: string | null
+  members: Person[]
+  manage: (route: string, args: object) => Promise<string | undefined>
+  busy: boolean
   data: AppData
   lang: Lang
   userName: string | null
@@ -223,13 +246,14 @@ export interface Store {
 
 const StoreContext = createContext<Store | null>(null)
 
-export function StoreProvider({ children }: { children: ReactNode }) {
-  const [initial] = useState(loadPlan)
+function LocalStore({ children }: { children: ReactNode }) {
+  const [initial] = useState(() => demo ? { data: demoPlan(loadInitial(buildSeedData()).lang), raw: null, issue: null } : loadPlan())
   const [state, dispatch] = useReducer(reducer, initial.data, loadInitial)
   const [issue, setIssue] = useState(initial.issue)
   const previous = useRef(initial.raw)
 
   useEffect(() => {
+    if (demo) return
     function checkStorage(e: StorageEvent) {
       if ((e.key === DATA_KEY || e.key === null) && e.newValue !== previous.current) {
         setIssue('conflict')
@@ -241,7 +265,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Never overwrite unreadable saves or rewrite a plan on mount.
-    if (initial.issue === 'corrupt' || initial.data === state.data) return
+    if (demo || initial.issue === 'corrupt' || initial.data === state.data) return
     const raw = JSON.stringify(state.data)
     const failure = savePlan(previous.current, raw)
     if (!failure) previous.current = raw
@@ -251,6 +275,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       localStorage.setItem('wedding-lang', state.lang)
+      if (demo) return
       if (state.userName !== null) localStorage.setItem(NAME_KEY, state.userName)
       else localStorage.removeItem(NAME_KEY)
     } catch {
@@ -264,6 +289,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const store: Store = {
+    access: adminAccess, memberId: null, members: [], busy: false,
+    manage: async () => undefined,
     data: state.data,
     lang: state.lang,
     userName: state.userName,
@@ -306,4 +333,159 @@ export function guestTableName(data: AppData, guestId: string): string | null {
     if (t.guestIds.includes(guestId)) return t.name
   }
   return null
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Snapshot | null | undefined>()
+  const [unreachable, setUnreachable] = useState(false)
+  useEffect(() => {
+    let live = true
+    if (demo || location.hash.startsWith('#join=')) {
+      setSession(null)
+      return
+    }
+    request('workspace').then(s => {
+      if (!live) return
+      try { localStorage.setItem('wishlist-shared', 'yes') } catch { /* optional */ }
+      setSession(s)
+    }).catch(error => {
+      if (!live) return
+      // An offline shared session must never appear to be a writable local plan.
+      try {
+        if (error instanceof ApiError && error.status === 401) localStorage.removeItem('wishlist-shared')
+        else if (localStorage.getItem('wishlist-shared')) setUnreachable(true)
+      } catch { /* optional */ }
+      setSession(null)
+    })
+    return () => { live = false }
+  }, [])
+  if (unreachable) return <div role="alert" className="sync-alert">
+    Shared workspace unavailable · Geteilter Plan nicht erreichbar
+    <button className="btn" onClick={() => location.reload()}>Retry · Neu laden</button>
+  </div>
+  if (session === undefined) return <p className="connecting">WishList …</p>
+  return session
+    ? <SharedStore initial={session}>{children}</SharedStore>
+    : <LocalStore>{children}</LocalStore>
+}
+
+// Shared data stays in memory. Batch related reducer actions (e.g. moving a
+// guest) into one revision and serialize writes against the server's version.
+function SharedStore({ initial, children }: { initial: Snapshot; children: ReactNode }) {
+  const [snapshot, setSnapshot] = useState(initial)
+  const [lang, setLang] = useState(() => loadInitial(initial.data).lang)
+  const [busy, setBusy] = useState(false)
+  const [issue, setIssue] = useState<'offline' | 'conflict' | 'error' | null>(null)
+  const current = useRef(initial)
+  const writing = useRef(false)
+  const pending = useRef<Action[]>([])
+  const [expired, setExpired] = useState(false)
+  const en = lang === 'en'
+  function show(next: Snapshot) {
+    if (next.member.id !== initial.member.id) { setExpired(true); return }
+    current.current = next
+    setSnapshot(next)
+  }
+
+  useEffect(() => {
+    let live = true
+    async function refresh() {
+      if (writing.current || !live) return
+      const previous = current.current
+      try {
+        const next = await request<Snapshot | null>('workspace?member=' + previous.member.id + '&revision=' + previous.revision)
+        if (!live || writing.current || current.current !== previous) return
+        if (next) show(next)
+        setIssue(old => old === 'offline' ? null : old)
+      } catch (e) {
+        if (!live) return
+        if (e instanceof ApiError && e.status === 401) setExpired(true)
+        else setIssue(old => old ?? 'offline')
+      }
+    }
+    const timer = setInterval(refresh, 5000)
+    window.addEventListener('focus', refresh)
+    return () => { live = false; clearInterval(timer); window.removeEventListener('focus', refresh) }
+  }, [])
+
+  useEffect(() => {
+    if (!busy) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [busy])
+
+  async function manage(route: string, args: object) {
+    if (writing.current) throw new ApiError(409)
+    writing.current = true
+    setBusy(true)
+    try {
+      const { member, revision } = current.current
+      const next = await request<Snapshot & {token?: string}>(route, { ...args, member: member.id, revision })
+      const { token, ...snapshot } = next
+      show(snapshot)
+      return token
+    } finally {
+      writing.current = false
+      setBusy(false)
+      if (pending.current.length) void flush()
+    }
+  }
+
+  async function flush() {
+    if (writing.current) return
+    writing.current = true
+    setBusy(true)
+    try {
+      while (pending.current.length) {
+        const { member, revision, data } = current.current
+        const batch = pending.current.splice(0)
+        const state = batch.reduce<State>(reducer, { data, userName: member.name, lang })
+        const payload = member.access.admin ? state.data : { ...state.data, activity: [] }
+        const next = await request('save', { member: member.id, revision, data: payload })
+        show(next)
+        setIssue(null)
+      }
+    } catch (e) {
+      pending.current = []
+      if (e instanceof ApiError && e.status === 401) setExpired(true)
+      else setIssue(e instanceof ApiError && e.status === 409 ? 'conflict' : 'error')
+    } finally {
+      writing.current = false
+      setBusy(false)
+    }
+  }
+
+  function dispatch(action: Action) {
+    if (action.type === 'setLang') {
+      setLang(action.lang)
+      try { localStorage.setItem('wedding-lang', action.lang) } catch { /* optional */ }
+      return
+    }
+    if (action.type === 'setName') return
+    pending.current.push(action)
+    queueMicrotask(flush)
+  }
+
+  if (expired) return <div className="sync-alert" role="alert">
+    {en ? 'Session ended or access removed.' : 'Sitzung beendet oder Zugriff entzogen.'}
+    <button className="btn" onClick={() => location.reload()}>{en ? 'Reload' : 'Neu laden'}</button>
+  </div>
+  const t: Store['t'] = k => STRINGS[lang][k] ?? STRINGS.de[k]
+  const store: Store = {
+    ...snapshot, lang, t, t2: (k, fallback) => t(k) || fallback, busy, manage,
+    memberId: snapshot.member.id, userName: snapshot.member.name, access: snapshot.member.access,
+    restore: () => 'unavailable', dispatch,
+  }
+  const warnings = {
+    offline: en ? 'Disconnected. Wait to edit until reconnected.' : 'Keine Verbindung. Bitte mit Änderungen warten.',
+    conflict: en ? 'Another person made a change. Your edit was not saved. Reload and try again.' : 'Zwischenzeitliche Änderung. Nicht gespeichert. Neu laden und erneut bearbeiten.',
+    error: en ? 'Save could not be confirmed. Reload and check your changes.' : 'Speichern nicht bestätigt. Bitte neu laden und prüfen.',
+  }
+  return <StoreContext.Provider value={store}>
+    {issue && <div role="alert" className="sync-alert">{warnings[issue]}{' '}
+      <button className="btn sm" onClick={() => location.reload()}>{en ? 'Reload' : 'Neu laden'}</button>
+    </div>}
+    <div key={JSON.stringify(store.access)}>{children}</div>
+  </StoreContext.Provider>
 }

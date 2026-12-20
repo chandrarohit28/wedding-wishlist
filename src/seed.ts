@@ -8,17 +8,20 @@ export const CATEGORIES: Category[] = [
   { id: 'deko', de: 'Dekoration & Blumen', en: 'Decoration & Flowers', color: '#f43f5e', icon: '🌸' },
   { id: 'kurz-davor', de: 'Kurz davor', en: 'Right Before', color: '#0ea5e9', icon: '⏳' },
   { id: 'mitbringen', de: 'Mitbringen', en: 'Things to bring', color: '#8b5cf6', icon: '📦' },
+  { id: 'eve', de: 'Vortag', en: 'Day before', color: '#5030ba', icon: '🌙' },
   { id: 'am-tag', de: 'Am Tag der Hochzeit', en: 'Wedding Day', color: '#ef4444', icon: '💍' },
   { id: 'sonstiges', de: 'Sonstiges', en: 'Other', color: '#64748b', icon: '✨' },
 ]
 
 export const CATEGORY_IDS = CATEGORIES.map(c => c.id)
 
-export function categoriesFor(tasks: Task[]): Category[] {
+export function categoriesFor(tasks: Task[], sections: Category[] = []): Category[] {
   const custom = new Set(tasks.map(t => t.category).filter(id => id.startsWith('custom:')))
-  return [...CATEGORIES, ...Array.from(custom, id => ({
+  const catalog=new Map(CATEGORIES.map(c=>[c.id,c]))
+  for(const section of sections) catalog.set(section.id,section)
+  return [...catalog.values(), ...Array.from(custom, id => ({
     id, en: id.slice(7), de: id.slice(7), icon: '◆', color: '#37614b',
-  }))]
+  })).filter(c=>!catalog.has(c.id))]
 }
 
 export function buildSeedData(): AppData {
@@ -43,7 +46,7 @@ const milestones: [number, CategoryId, string, string][] = [
   [35, 'kurz-davor', 'Fehlende Rückmeldungen einholen', 'Follow up on missing RSVPs'],
   [28, 'kurz-davor', 'Sitzplan und Essenswünsche bestätigen', 'Confirm seating and dietary needs'],
   [14, 'kurz-davor', 'Ablauf an alle Dienstleister schicken', 'Share the timeline with vendors'],
-  [1, 'mitbringen', 'Ringe und Dokumente einpacken', 'Pack rings and documents'],
+  [1, 'eve', 'Ringe und Dokumente einpacken', 'Pack rings and documents'],
   [0, 'am-tag', 'Ansprechperson vor Ort einweisen', 'Brief the day-of coordinator'],
 ]
 

@@ -18,7 +18,7 @@ interface Props {
 }
 
 export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
-  const { data, t, lang } = useStore()
+  const { data, t, lang, access } = useStore()
   const [expanded, setExpanded] = useState(false)
   const [, refresh] = useState(0)
   useEffect(() => {
@@ -41,14 +41,14 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
 
   return <div className="view overview">
     <Countdown edit={edit} />
-    <div className="metrics">
-      <button onClick={() => navigate('tasks')}>
+    <div className="metrics ledger">
+      {access.tasks !== 'none' && <button onClick={() => navigate('tasks')}>
         <span><CheckSquare />{t('progress')}<ArrowUpRight /></span>
-        <strong>{pct}%</strong>
+        <strong><i className="ring" style={{ background: 'conic-gradient(var(--pink) ' + pct + '%, var(--accent-soft) 0)' }} />{pct}%</strong>
         <progress value={pct} max={100} aria-label={t('progress')} />
         {done} {t('of')} {tasks.length} {t('done')}
-      </button>
-      <button onClick={() => navigate('payments')}>
+      </button>}
+      {access.payments !== 'none' ? <button onClick={() => navigate('payments')}>
         <span><Wallet />{de ? 'Geplante Kosten' : 'Planned costs'}<ArrowUpRight /></span>
         <strong>{money(total)}</strong>
         {budget != null && <div className={total > budget ? 'overdue-text' : ''}>
@@ -56,14 +56,14 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
         </div>}
         {money(remaining)} {t('open')}
         {!!unknown && <div>{unknown} {de ? 'ohne Preis' : 'unpriced'}</div>}
-      </button>
-      <button onClick={() => navigate('guests')}>
+      </button> : access.budget && budget != null && <div>{t('totalBudget')} · {money(budget)}</div>}
+      {access.guests !== 'none' && <button onClick={() => navigate('guests')}>
         <span><Users />{t('guests')}<ArrowUpRight /></span>
         <strong>{seats}</strong>{t('confirmedSeats')}
         <div>{pending} {de ? 'Antworten offen' : 'awaiting RSVP'}</div>
-      </button>
+      </button>}
     </div>
-    {!!unseated && <button className="seat-link" onClick={() => navigate('seating')}>
+    {access.seating !== 'none' && !!unseated && <button className="seat-link" onClick={() => navigate('seating')}>
       {unseated} {de ? 'bestätigte Plätze noch zuweisen' : 'confirmed seats to assign'} <ArrowUpRight size={17} />
     </button>}
     <div className="overview-lists">
@@ -87,15 +87,14 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
           </button>}
         </div>
       </section>
-      <section>
-        <h3>{t('tasks')}</h3>
-        {!tasks.length && <div className="card">
+      {access.tasks !== 'none' && <section>
+        <h3>{de ? 'Kapitel' : 'Chapters'}</h3>
+        {access.tasks === 'edit' && !tasks.length && <div className="card">
           <p>{de ? 'Beginnt mit einer Checkliste oder eigenen Aufgaben.' : 'Start with a checklist or add your own tasks.'}</p>
-          <button className="btn sm" onClick={edit}>{t('settings')}</button>{' '}
-          <button className="btn sm primary" onClick={() => navigate('tasks')}>{t('addTask')}</button>
+          <button className="btn sm primary" onClick={() => navigate('tasks')}>{de ? 'Kapitel wählen' : 'Choose a chapter'}</button>
         </div>}
         <div className="cat-list">
-          {categoriesFor(tasks).map(c => {
+          {categoriesFor(tasks,data.sections).map(c => {
             const cs = tasks.filter(x => x.category === c.id)
             if (!cs.length) return null
             return <button className="cat-row" key={c.id} onClick={() => onOpenCategory(c.id)}>
@@ -105,7 +104,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
             </button>
           })}
         </div>
-      </section>
+      </section>}
     </div>
   </div>
 }

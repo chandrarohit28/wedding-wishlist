@@ -1,0 +1,122 @@
+.theme-picker {
+  position:relative; display:flex; align-items:center; gap:5px; background:var(--card);
+  border:1px solid var(--line); padding:0 10px; height:38px; border-radius:22px; color:var(--accent)
+}
+.theme-picker select {font:650 13px var(--font-ui); color:inherit; border:none; background:transparent; cursor:pointer}
+.theme-picker:focus-within {outline:2px solid var(--accent)}
+@media(max-width:540px) {
+  .theme-picker select {position:absolute; inset:0; width:100%; opacity:0}
+  .header-right {gap:4px}
+  .profile {padding:8px}
+  .profile span {max-width:48px}
+}
+@media(max-width:355px) {.profile span {display:none}}
+@media(max-width:540px) {
+  .tabbar .tab {font-size:clamp(8px,2.2vw,10px); white-space:normal; line-height:1.1; overflow-wrap:anywhere}
+  .tabbar {align-items:stretch}
+}
+
+:root {
+  --bg:#faf7f0; --card:#fffefa; --ink:#382b22; --ink-2:#655449; --ink-3:#766353;
+  --accent:#74462f; --accent-deep:#51301f; --accent-soft:#efe4d5; --line:#e6dbcc;
+  --pink:#94622f; --pink-deep:#774529; --pink-soft:#f7ece1;
+  --grad:linear-gradient(110deg,var(--accent),#bb9364); --radius:16px; --radius-sm:10px;
+  --shadow:0 6px 24px #44271208
+}
+:root[data-theme=cherry] {
+  --bg:#fff7f4; --card:#fffdfb; --ink:#4b2831; --ink-2:#714b53; --ink-3:#805962;
+  --accent:#863c52; --accent-deep:#672439; --accent-soft:#f5e1e4; --line:#edd9d6;
+  --pink:#a14d65; --radius:6px; --radius-sm:6px
+}
+:root[data-theme=garden] {
+  --bg:#f4f5ee; --ink:#293b2b; --accent:#415a3d; --accent-deep:#2a442a; --accent-soft:#e2ebdd;
+  --line:#dce1d2; --pink:#657648; --radius:25px; --radius-sm:18px
+}
+.scene {
+  background:linear-gradient(90deg,#1d120adb, #26180470 46%, transparent 85%),
+    url('./chateau.jpg') 56% 55% / cover;
+  color:#fffaf0; border-radius:var(--radius)
+}
+.scene .eyebrow {color:#ffe5bd; letter-spacing:.19em; font-weight:600}
+.scene h2 {font-weight:370; letter-spacing:-.04em; text-shadow:0 2px 18px #24170a66}
+.wedding {min-height:265px; display:flex; flex-direction:column; justify-content:center; align-items:start}
+.wedding h2 {font-size:clamp(38px,4.7vw,64px)}
+.wedding button {flex-wrap:wrap}
+.intro {background-position:68% center; background-image:linear-gradient(155deg,#1e1309e6,#20160770 48%,transparent 85%),url('./chateau.jpg'); border-radius:0}
+.intro h2 {font-style:italic; text-wrap:balance}
+.wordmark {font-weight:440; font-style:italic}
+.metrics button {box-shadow:none}
+.metrics progress {appearance:none; height:5px; background:var(--accent-soft); border:0}
+.metrics progress::-webkit-progress-bar {background:var(--accent-soft)}
+.metrics progress::-webkit-progress-value {background:var(--grad)}
+.cat-tab.active {background:var(--accent); border-color:var(--accent); box-shadow:none}
+@media(max-width:800px) {
+  .intro,.wedding {min-height:212px; padding:24px 24% 24px 22px}
+  .intro {background-position:54% 60%}
+  .scene h2 {font-size:36px}
+}
+.choices, .moment, .moment label, .day-head, .idea-list label {display:flex; align-items:center; gap:9px}
+.choices {flex-wrap:wrap; margin:14px 0}
+.choices [aria-pressed=true] {background:var(--accent); color:white}
+.ideas summary {cursor:pointer; font-weight:750; color:var(--accent)}
+.ideas .choices:last-child {margin-bottom:0}
+.idea-list, .days {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:18px}
+.idea-list label {font-size:14px; cursor:pointer; padding:9px; background:var(--bg); border-radius:var(--radius-sm)}
+.idea-list label:has(:disabled) {color:var(--ink-3)}
+.idea-list input, .moment input {width:18px; height:18px; flex:none; accent-color:var(--accent)}
+.days {align-items:start}
+@media(max-width:600px) {
+  .task-editor .field-row, .form:has(input[type=time]) .field-row {flex-wrap:wrap}
+  .task-editor .field-row > *, .form:has(input[type=time]) .field-row > * {flex:1 1 124px}
+}
+.days .card, .hall {min-width:0}
+.days h3 {font:700 28px var(--font-display); margin:6px 0 16px}
+.days .ideas, .days .form {margin-top:16px}
+.days .idea-list, .days .field-row {display:grid; grid-template-columns:minmax(0,1fr)}
+.day-head, .moment {justify-content:space-between}
+.day-head, .moment b {color:var(--accent); font-size:14px}
+.moment {padding:14px 0; border-top:1px solid var(--line); overflow-wrap:anywhere}
+.moment b, .moment small {display:block}
+.moment label:has(:checked) {text-decoration:line-through; color:var(--ink-3)}
+@media(max-width:740px) {.days, .idea-list {grid-template-columns:minmax(0,1fr)}}
+.hall .choices {align-items:end; margin-top:0}
+.hall .field {width:104px}
+.hall p {color:var(--ink-2); font-size:14px}
+.floor-scroll {overflow:auto; max-height:65vh; border:1px solid var(--line); border-radius:var(--radius-sm)}
+.floor {margin:auto; position:relative}
+.room-grid {position:absolute; left:37px; top:37px; background-color:var(--bg);
+  background-image:linear-gradient(var(--line) 1px, transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px)}
+.floor svg {position:absolute; inset:0}
+.floor button.corner {
+  width:29px; height:29px; transform:translate(-50%,-50%); border:1px solid var(--accent);
+  font-size:12px; padding:0
+}
+.floor button.corner[aria-pressed=true] {background:var(--accent); color:white; z-index:2}
+.floor button {
+  position:absolute; width:74px; height:74px; border-radius:50%; border:4px double var(--accent);
+  background:var(--card); color:var(--ink); font:500 13px var(--font-ui); touch-action:none; user-select:none;
+  cursor:grab; box-shadow:0 4px 10px #24174920
+}
+.floor button strong {display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px}
+.floor button.over {border-color:var(--danger)}
+.floor button:focus, .floor button:active {z-index:1; background:var(--accent-soft); cursor:grabbing}
+.chapters h3, .chapter-grid button {display:flex; align-items:center; gap:10px; font:480 21px var(--font-display)}
+.chapters p {color:var(--ink-2)}
+.chapter-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr)); gap:10px; margin:18px 0}
+.chapter-grid button {justify-content:space-between; border:1px solid var(--line); padding:18px; text-align:left; font-size:17px;
+  color:var(--ink); background:var(--card); border-radius:var(--radius-sm); cursor:pointer; overflow-wrap:anywhere}
+.chapter-grid button:hover {background:var(--accent-soft); border-color:var(--accent)}
+.chapter-grid svg {color:var(--pink); flex-shrink:0}
+.chapters .search {flex:1 1 190px}
+.chapters .ideas {margin-top:12px}
+.view-head h3 {overflow-wrap:anywhere}
+.link-task, .assign {margin-top:14px; font-size:14px}
+.assign .search {display:block; width:100%; margin:12px 0}
+.candidates {max-height:245px; overflow:auto; margin:10px 0}
+.candidates button {display:flex; width:100%; gap:10px; align-items:center; justify-content:space-between;
+  background:var(--bg); color:var(--ink); padding:12px; font:inherit; border:none; border-bottom:1px solid var(--line); cursor:pointer}
+.candidates button:disabled {opacity:.65; cursor:default}
+.candidates button:enabled:hover {background:var(--accent-soft)}
+.candidates span {overflow-wrap:anywhere; text-align:left}
+.candidates b {color:var(--accent); flex-shrink:0}
+.moment label {flex:1; min-width:0}

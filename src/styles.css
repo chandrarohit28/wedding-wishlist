@@ -1281,10 +1281,6 @@ select {
   gap: 12px;
 }
 
-.seat-ring {
-  flex: none;
-}
-
 .seat-table-id {
   flex: 1;
   min-width: 0;

@@ -1,9 +1,16 @@
+import { useSort } from './Sort'
+import type { ActivityItem } from '../types'
 import { useStore } from '../store'
 import { timeAgo } from '../time'
 
 export default function Activity() {
   const { data, t, lang, userName } = useStore()
-  const items = data.activity
+  const sort = useSort<ActivityItem>({
+    date:[lang==='de'?'Neueste zuerst':'Most recent',x=>-x.ts],
+    user:['Person',x=>x.user],
+    type:[lang==='de'?'Bereich':'Section',x=>x.kind],
+  },'date')
+  const items = [...data.activity].sort(sort.compare)
 
   if (items.length === 0) return <div className="view"><div className="empty">{t('activityEmpty')}</div></div>
 
@@ -13,6 +20,7 @@ export default function Activity() {
       <p className="view-sub">
         {items.length} {lang === 'de' ? 'Einträge' : 'entries'} · {lang === 'de' ? 'Wer zuletzt geändert hat, wird hier angezeigt' : 'shows who changed what'}
       </p>
+      {sort.control}
       <div className="card timeline">
         {items.map((a) => (
           <div className="tl-item" key={a.id}>

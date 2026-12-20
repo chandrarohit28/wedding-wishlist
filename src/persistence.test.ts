@@ -13,6 +13,43 @@ const plan = {
 const state = { data: plan, lang: 'en' as const, userName: 'Sam' }
 
 describe('Planner storage', () => {
+  it('keeps household names in backups and shared submissions', () => {
+    const saved={...plan,guests:[{...guest,family:'Family Müller'}]}
+    for(const mode of ['backup','submission'] as const){
+      expect(parsePlan(JSON.stringify(saved), mode).guests[0].family).toBe('Family Müller')
+      expect(()=>parsePlan(JSON.stringify({...plan,guests:[{...guest,family:'  '}]}),mode)).toThrow()
+    }
+  })
+
+  it('validates timeline times, room dimensions and table positions', () => {
+    const saved = {
+      ...plan, tasks: [{ ...task, time: '19:30' }],
+      settings: { ...plan.settings, hall: { width: 15, depth: 12 } },
+      seatingTables: [{ ...plan.seatingTables[0], position: { x: 0, y: 1 } }],
+    }
+    expect(parsePlan(JSON.stringify(saved))).toEqual(saved)
+    for (const change of [
+      { tasks: [{ ...task, time: '25:30' }] },
+      { settings: { ...plan.settings, hall: { width: -1, depth: 10 } } },
+      { seatingTables: [{ ...plan.seatingTables[0], position: { x: 2, y: 0 } }] },
+    ]) expect(() => parsePlan(JSON.stringify({ ...saved, ...change }))).toThrow()
+  })
+
+  it('round trips scaled furniture and rejects invalid geometry', () => {
+    const footprint = { shape: 'rectangle', width: 3, depth: 1.2, angle: 45 }
+    const fixture = { id: 'stage', name: 'Stage', position: { x: .2, y: .5 }, footprint }
+    const saved = {
+      ...plan, settings: { ...plan.settings, fixtures: [fixture] },
+      seatingTables: [{ ...plan.seatingTables[0], footprint }],
+    }
+    expect(parsePlan(JSON.stringify(saved))).toEqual(saved)
+    for (const change of [{ width: 0 }, { shape: 'round' }, { angle: 361 }, { shape: 'unknown' }]) {
+      expect(() => parsePlan(JSON.stringify({
+        ...saved, settings: { ...plan.settings, fixtures: [{ ...fixture, footprint: { ...footprint, ...change } }] },
+      }))).toThrow()
+    }
+  })
+
   afterEach(() => vi.unstubAllGlobals())
 
   it('round trips the whole plan and respects intentionally removed tables', () => {
@@ -58,6 +95,14 @@ describe('Planner storage', () => {
     expect(loadPlan().issue).toBe('unavailable')
     vi.stubGlobal('localStorage', { getItem: () => null, setItem() { throw Error('QuotaExceededError') } })
     expect(savePlan(null, JSON.stringify(plan))).toBe('unavailable')
+  })
+
+  it('keeps neighbouring seats fixed when a guest declines',()=>{
+    const second={...guest,id:'b',name:'Bea'}
+    const data={...plan,guests:[guest,second],seatingTables:[{...plan.seatingTables[0],guestIds:['a','b']}]}
+    const next=reducer({...state,data},{type:'updateGuest',guest:{...guest,status:'declined'},user:'Alex'})
+    expect(next.data.seatingTables![0].seats?.slice(0,2)).toEqual([null,'0:b'])
+    expect(parsePlan(JSON.stringify(next.data),'submission').seatingTables).toEqual(next.data.seatingTables)
   })
 
   it('unseats a declined guest immediately', () => {

@@ -1,0 +1,221 @@
+/* Stationery and navigation */
+:root {--rail:#342820; --gilt:#ebce9d; --paper:#fffcf6; --radius:12px; --radius-sm:8px}
+:root[data-theme=cherry] {--rail:#44202e; --paper:#fffafa}
+:root[data-theme=garden] {--rail:#27382c; --paper:#fcfdf7}
+body {background:var(--bg)}
+.app {max-width:1280px}
+.app-header {border:none; padding:20px 34px; background:color-mix(in srgb,var(--bg) 90%, transparent)}
+.wordmark {font-size:30px; letter-spacing:-1.6px}
+.wordmark svg {stroke-width:1.2}
+.profile,.theme-picker,.lang-switch {border:1px solid var(--line); background:var(--paper)}
+.app .tabbar {background:var(--rail); color:white; box-shadow:0 12px 25px #32160414}
+.tabbar .tab {color:#f6ebdf; border-radius:36px; font-weight:500; transition:background .28s,color .28s}
+.tabbar .tab.active {background:var(--gilt);color:#322115}
+.tabbar .tab:not(.active):hover {background:#ffffff19}
+@media(min-width:900px) {
+  .app:not(.welcome) {display:block; padding:0 32px 60px}
+  .app:not(.welcome) .app-header {position:static; padding-inline:4px}
+  .app .tabbar {top:8px; flex-direction:row; padding:7px; border-radius:50px; gap:2px; z-index:90}
+  .tabbar .tab {flex:1 1 auto; padding:11px 9px; gap:7px; justify-content:center; font-size:clamp(12px,1.08vw,15px)}
+  .tab svg {width:17px}
+  .app .content {padding:32px 4px}
+}
+@media(max-width:899px) {
+  .app .tabbar {border:0; left:6px; right:6px; bottom:max(8px,env(safe-area-inset-bottom)); border-radius:22px; padding:7px 4px}
+  .app .tabbar .tab {border-radius:16px; justify-content:center; white-space:normal; line-height:1.1}
+  .app-header {padding:12px}
+  .wordmark {font-size:22px}
+}
+.view h2.view-title {font:400 clamp(32px,4vw,48px)/1.12 var(--font-display); letter-spacing:-.045em}
+.btn {border-radius:28px; font-weight:600; transition:transform .24s,background .24s,box-shadow .24s}
+.btn.primary {background:var(--rail); border-color:var(--rail); color:var(--paper)}
+.btn:enabled:active {transform:scale(.97)}
+.card {box-shadow:none}
+.app .chip {font-weight:550; padding:9px 14px}
+.view-head {align-items:center}
+.view-head .view-sub {max-width:600px}
+.app .form, .app .task-editor, .days>section, .seat-table {padding:clamp(16px,2vw,28px)}
+.days>section {border-top:3px solid var(--pink)}
+.days h3 {font-weight:420; font-size:32px}
+.chapters {max-width:1020px; margin:auto}
+.chapters .chapter-grid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 36px}
+.chapter-grid button {border:none; border-bottom:1px solid var(--line); border-radius:0; padding:20px 8px; background:none;
+  font:430 21px var(--font-display); justify-content:start; transition:padding .3s,background .3s}
+.chapter-grid small {font:500 12px var(--font-ui); color:var(--pink); letter-spacing:.12em}
+.chapter-grid svg {margin-left:auto}
+.chapter-grid button:hover {padding-left:16px}
+@media(max-width:660px) {.chapters .chapter-grid {grid-template-columns:1fr}}
+/* Dashboard */
+.scene.wedding {display:grid; grid-template-columns:45% 1fr; align-items:stretch; background:none; color:var(--ink);
+  padding:0; min-height:285px; border-radius:0}
+.portrait {position:relative; overflow:hidden; border-radius:180px 180px 10px 10px; isolation:isolate}
+.portrait::before {content:'';position:absolute; inset:0; background:url('./chateau.jpg') 72% 54% / cover; z-index:-1}
+.portrait::after {content:''; position:absolute; inset:9px; border:1px solid #fff4d780; border-radius:inherit}
+.invitation {display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:28px 16px}
+.invitation .eyebrow {color:var(--pink); letter-spacing:.23em; font-size:11px}
+.invitation h2 {text-shadow:none; font:380 clamp(42px,5vw,74px)/1.06 var(--font-display); letter-spacing:-.055em; text-wrap:balance; margin:18px 0 8px}
+.invitation button {font-weight:500; justify-content:center}
+.flourish {display:flex; align-items:center; gap:12px; margin:5px 0; color:var(--pink); font-size:22px}
+.flourish::before,.flourish::after {content:''; width:52px; height:1px; background:var(--line)}
+.ledger {gap:0; padding:18px 0; border-block:1px solid var(--line); margin:28px 0 32px}
+.ledger button {background:none; border:none; border-radius:0; padding:6px 24px; box-shadow:none; transition:background .3s}
+.ledger button+button {border-left:1px solid var(--line)}
+.ledger button:hover {background:var(--accent-soft)}
+.ledger button strong {display:flex; align-items:center; gap:12px; letter-spacing:-.045em; font-weight:410}
+.ledger progress {position:absolute; clip-path:inset(100%)}
+.ring {width:32px;height:32px;border-radius:100%; mask:radial-gradient(transparent 48%,black 51%)}
+.overview-lists h3 {font-size:30px; font-weight:430}
+.overview-lists .card {padding:18px 0; background:none; border:none; border-top:1px solid var(--line); border-radius:0}
+.overview-lists {gap:36px}
+@media(max-width:680px) {
+  .scene.wedding {display:flex;align-items:stretch}
+  .portrait {height:175px}
+  .invitation {padding:18px 2px 6px}
+  .invitation h2 {font-size:40px;margin:10px 0 0}
+  .ledger {margin:14px 0; padding:8px 0; gap:6px}
+  .ledger button {padding:8px}
+  .ledger button:nth-child(2) {border-left:0; border-top:1px solid var(--line); padding-top:14px}
+  .overview-lists {gap:10px}
+  .ring {width:24px; height:24px}
+}
+.welcome-panel {border:0; border-radius:0; background:none; box-shadow:none; align-items:stretch}
+.welcome .intro {border-radius:220px 220px 12px 12px; display:flex; flex-direction:column; justify-content:end;
+  background-image:linear-gradient(0deg,#211509da,transparent 85%),url('./chateau.jpg')}
+.welcome .intro h2 {font-size:clamp(36px,4.7vw,62px)}
+@media(max-width:800px){.welcome .intro {border-radius:100px 100px 10px 10px; padding:40px 24px 18px}}
+/* Floor studio */
+.palette,.zoom,.dimension-row {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.palette {padding:14px 0; border-block:1px solid var(--line)}
+.zoom {float:right; margin:5px 0; font-size:13px}
+.floor-scroll {clear:both; background:var(--bg)}
+.floor .room-grid {background-color:var(--paper)}
+.floor button.piece {padding:0; display:grid;place-items:center; border:1px solid var(--accent);
+  background:var(--card); box-shadow:0 3px 0 var(--accent-soft),0 6px 9px #28150429; z-index:2}
+.floor button.piece span {position:absolute; pointer-events:none; line-height:1.1; color:var(--ink)}
+.floor button.piece strong {font:600 12px var(--font-ui); max-width:76px}
+.floor button.fixture {background:var(--accent-soft); border:1px dashed var(--pink);z-index:1}
+.floor button.piece:focus {z-index:4; outline:2px solid var(--pink); outline-offset:3px}
+.floor button.over {border:2px solid var(--danger)}
+.inventory {border:0;padding-bottom:0}
+.inspector {max-height:88dvh; overflow:auto; overflow-wrap:anywhere}
+.inspector h2 {margin:0 38px 12px 0; font:440 32px var(--font-display)}
+.inspector form {border-block:1px solid var(--line); padding:14px 0}
+.inspector .dimension-row {flex-wrap:nowrap}
+.dimension-row label {flex:1}
+.sample {position:relative; width:88px; height:88px; flex-shrink:0; background:var(--bg); border-radius:10px}
+.sample i {position:absolute; top:50%;left:50%;border:1px solid var(--accent); background:var(--accent-soft);transition:transform .18s}
+.inspector input[type=range] {display:block; accent-color:var(--accent)}
+.inspector .assign .search {box-sizing:border-box}
+@keyframes reveal {from {opacity:0; transform:translateY(12px)} to {opacity:1; transform:none}}
+@keyframes unfold {from {clip-path:inset(0 0 100% 0)} to {clip-path:inset(0)}}
+@keyframes breathe {from {transform:scale(1)} to {transform:scale(1.075)}}
+@media(prefers-reduced-motion:no-preference) {
+  .view,dialog[open],.welcome-panel,.app .form,.ideas[open] .idea-list {animation:reveal .45s cubic-bezier(.2,.8,.2,1) backwards}
+  .portrait {animation:unfold .75s cubic-bezier(.25,.7,.25,1) backwards}
+  .portrait::before {animation:breathe 18s ease-in-out infinite alternate}
+  .invitation,.ledger,.overview-lists {animation:reveal .55s .09s both}
+  .ledger {animation-delay:.15s}
+  .overview-lists {animation-delay:.22s}
+  .btn:enabled:hover {transform:translateY(-2px);box-shadow:0 5px 12px #36231113}
+  .tab svg,.metrics svg {transition:transform .35s}
+  .tab:hover svg,.metrics button:hover svg:last-child {transform:translateY(-2px)}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important; transition:none!important; scroll-behavior:auto!important}
+}
+.view .view-sub {margin:6px 0 12px}
+.hall > form.choices .field {flex:0 1 105px; margin:0}
+.hall > form.choices input {padding:8px}
+.floor .piece i {position:absolute; width:8px; height:8px; border-radius:50%; border:1px solid var(--accent);
+  background:var(--card); transform:translate(-50%,-50%); pointer-events:none}
+.floor .piece i.filled {background:var(--accent)}
+@media(max-width:600px) {
+  .hall > form.choices .field {flex:1 1 80px}
+  .hall .palette:not(.inventory) {overflow-x:auto; flex-wrap:nowrap; padding:9px 0}
+  .hall .palette .chip {flex:none; white-space:nowrap; padding:8px 11px}
+  .hall .inventory .chip {max-width:100%; overflow-wrap:anywhere; white-space:normal}
+  .dimension-row input {padding:6px}
+}
+
+.credentials h2, .workspace h2 {font:480 28px var(--font-display); margin:0 28px 14px 0}
+.credentials p, .workspace p, .workspace small, .credentials small {color:var(--ink-2);font-size:14px}
+.credentials [role=alert], .workspace [role=alert] {color:var(--danger)}
+.credentials a {margin-left:10px}
+.credentials + details {margin-top:24px}
+.credentials + details summary {cursor:pointer;margin-bottom:12px}
+.join {max-width:470px;margin:6vh auto;padding:24px}
+.workspace-footer, .person {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.workspace-footer {margin-top:22px;border-top:1px solid var(--line);padding-top:18px}
+.person {border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.person + button, .invite-link + button {margin-top:16px}
+.workspace small {display:block}
+.workspace fieldset {border:0;min-width:0;padding:0}
+.workspace svg {vertical-align:middle}
+.rights {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-bottom:16px}
+.rights label:has(input), .rights small {grid-column:1/-1}
+.invite-link {padding:14px;background:var(--accent-soft);border-radius:14px;margin-top:12px}
+.invite-link p {margin-top:0}
+.invite-link input {width:100%;margin-bottom:8px;padding:8px;border:1px solid var(--line);border-radius:6px}
+.team {display:flex;align-items:center;gap:4px;font-size:14px;background:var(--accent);color:white}
+.connecting {text-align:center;margin:25vh auto}
+.sync-alert {padding:14px;text-align:center;background:var(--warn-soft);color:var(--ink);position:sticky;top:0;z-index:140}
+.setup + .starter {margin-top:20px}
+.agenda {margin-top:20px;padding:22px}
+.agenda .deadline {font-size:15px}
+.agenda .deadline:last-child {border-bottom:0}
+.budget-only {margin:0}
+.metrics:empty {display:none}
+@media(max-width:620px) {
+  .metrics > :only-child {grid-column:1/-1}
+  .metrics button:nth-child(2):last-child {grid-column:auto;grid-row:auto}
+  .agenda {padding:15px}
+  .agenda .deadline small {max-width:100px;text-align:right}
+  .header-right {gap:5px}
+  .profile {padding:8px 10px}
+  .app-header .lang-switch {padding:6px 9px}
+  .wordmark {font-size:19px}
+  .saving {display:none}
+  .rights {grid-template-columns:1fr}
+}
+@media(max-width:400px) {
+  .profile span {display:none}
+}
+
+@media(max-width:350px) {
+  .wordmark svg {display:none}
+}
+.demo-start {display:block; margin:0 auto 24px}
+.demo-banner {text-align:center; padding:8px; background:var(--accent-soft); border-radius:12px; margin-bottom:10px}
+.demo-banner button {margin-left:10px}
+.header-right .team {background:var(--rail); color:white}
+@media(max-width:440px){.header-right .profile span {display:none}.app-header .wordmark {font-size:18px}.wordmark svg {width:21px}}
+@media(max-width:360px){.app-header .wordmark svg {display:none}}
+.view-switch {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.view-switch [aria-pressed=true] {background:var(--rail); color:white}
+.view-switch label {display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:14px}
+.view-switch input {accent-color:var(--accent)}
+.venue-render {height:clamp(340px,63vh,760px); overflow:hidden; border-radius:16px; margin-bottom:12px; background:var(--bg)}
+.venue-render canvas {display:block; cursor:grab}
+.warnings {margin:12px 0; padding:12px 16px; background:var(--warn-soft);color:var(--ink);border-radius:12px;max-height:160px;overflow:auto; font-size:14px}
+.floor button.piece[data-warning] {outline:2px solid var(--danger);outline-offset:3px}
+.floor button.piece:disabled {cursor:default}
+@keyframes lift-in {from {opacity:0; transform:translateY(7px) scale(.99)} to {opacity:1; transform:none}}
+@media(prefers-reduced-motion:no-preference) {
+  .venue-render,.floor-scroll,.assign .candidates,.warnings,.workspace,.rights,.demo-banner,.chapters,.moment,.seat-table,.credentials,
+  .chapter-grid button,.overview-lists section,.ledger button {animation:lift-in .38s cubic-bezier(.22,.8,.25,1) backwards}
+  .chapter-grid button:nth-child(2n),.ledger button:nth-child(2),.overview-lists section+section {animation-delay:.06s}
+  .ledger button:nth-child(3){animation-delay:.12s}
+  .chip,.seat-chip,.cat-row,.deadline {transition:background .25s,color .25s,box-shadow .25s}
+  .progress-fill,.pay-bar-fill {transition:width .6s cubic-bezier(.22,.8,.25,1)}
+  .theme-picker:focus-within svg {transform:rotate(25deg)}
+  .theme-picker svg {transition:transform .35s ease}
+}
+.toast {pointer-events:none}
+.view-switch + p {margin-block:8px}
+.venue-render {position:relative}
+.venue-render canvas:active {cursor:grabbing}
+@media(max-width:600px) {
+  .view-switch label {font-size:13px}
+  .view-switch input {width:106px}
+  .header-right .team {padding:5px 7px}
+}
