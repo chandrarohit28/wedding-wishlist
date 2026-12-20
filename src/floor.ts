@@ -14,7 +14,7 @@ function turn(a: Point, b: Point, c: Point) {
   return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
 }
 
-function crosses(a: Point, b: Point, c: Point, d: Point) {
+export function crosses(a: Point, b: Point, c: Point, d: Point) {
   return (['x', 'y'] as const).every(k =>
     Math.max(a[k], b[k]) >= Math.min(c[k], d[k]) && Math.max(c[k], d[k]) >= Math.min(a[k], b[k])
   ) && turn(a,b,c) * turn(a,b,d) <= 0 && turn(c,d,a) * turn(c,d,b) <= 0

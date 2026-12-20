@@ -3,7 +3,7 @@ import { useStore } from './store'
 import { fmtDate } from './time'
 
 export default function Countdown({ edit }: { edit: () => void }) {
-  const { data: { settings: s }, t, lang } = useStore()
+  const { data: { settings: s }, t, lang, access } = useStore()
   const de = lang === 'de'
   const now = new Date()
   const days = s.weddingDate ? (Date.parse(s.weddingDate) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000 : null
@@ -16,7 +16,7 @@ export default function Countdown({ edit }: { edit: () => void }) {
       de ? 'Noch ' + days + (days === 1 ? ' Tag' : ' Tage') : days + (days === 1 ? ' day to go' : ' days to go')}</div>
     <h2>{s.coupleNames || (de ? 'Unsere Hochzeit' : 'Our wedding')}</h2>
     <div className="flourish" aria-hidden>✧</div>
-    <button onClick={edit}><CalendarDays size={17} />{s.weddingDate ? fmtDate(s.weddingDate, lang) : t('setWeddingDate')}<Pencil size={14} /></button>
+    {access.admin ? <button onClick={edit}><CalendarDays size={17} />{s.weddingDate ? fmtDate(s.weddingDate, lang) : t('setWeddingDate')}<Pencil size={14} /></button> : s.weddingDate && fmtDate(s.weddingDate, lang)}
     {s.venue && <div>{s.venue}</div>}
     </div>
   </section>

@@ -52,5 +52,8 @@ jobs:
         if: always()
         with:
           name: build-dist
-          path: dist
+          path: |
+            dist
+            server-dist
+            package.json
           if-no-files-found: ignore

@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Inspector, footprintStyle, standard } from './Furniture'
 import { occupiedSeats, uid } from '../seating'
 import { useStore } from '../store'
 import { inside, positions, shapes, validOutline } from '../floor'
 import type { Point, Fixture, SeatingTable } from '../types'
 
+import { inspectRoom, type Room } from '../clearance'
+
+const Room3D = lazy(() => import('./Room3D'))
+const emptyFixtures: Fixture[] = []
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const arrows: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
@@ -17,7 +21,10 @@ export default function Hall({ tables, sizes, save, guests }: {
   sizes: Map<string, number>
   save: (tables: SeatingTable[], message: string) => void
 }) {
-  const { data, dispatch, userName, lang, t } = useStore()
+  const { data, dispatch, userName, lang, t, access } = useStore()
+  const editable = access.seating === 'edit'
+  const [three, setThree] = useState(false)
+  const [target, setTarget] = useState(.9)
   const de = lang === 'de'
   const [current, setCurrent] = useState('')
   const [pending, setPending] = useState<Fixture>()
@@ -26,7 +33,7 @@ export default function Hall({ tables, sizes, save, guests }: {
     setCurrent('')
   }
   const [zoom, setZoom] = useState(1)
-  const fixtures = data.settings.fixtures ?? []
+  const fixtures = data.settings.fixtures ?? emptyFixtures
   const item = pending ?? [...tables, ...fixtures].find(i => i.id === current)
   const presets: [string, string, number, number][] = [
     ['Tanzfläche', 'Dance floor', 4, 4], ['Bühne', 'Stage', 4, 2], ['Bar', 'Bar', 3, 1],
@@ -63,6 +70,21 @@ export default function Hall({ tables, sizes, save, guests }: {
   const w = width * scale, h = depth * scale
   const slots = useMemo(() => positions(outline, [...tables, ...fixtures], width / depth),
     [outline, tables, fixtures, width, depth])
+  const room = useMemo<Room>(() => {
+    const metres = (p: Point) => ({x:p.x*width, y:p.y*depth})
+    return {
+      width, depth, outline: outline.map(metres),
+      pieces: [...tables,...fixtures].map((piece,i) => ({
+        id: piece.id, name: piece.name, footprint: piece.footprint ?? standard,
+        position: metres(slots[i]),
+        capacity: 'guestIds' in piece ? piece.capacity : undefined,
+      })),
+    }
+  }, [width,depth,outline,tables,fixtures,slots])
+  const issues = useMemo(() => inspectRoom(room,target), [room,target])
+  const flagged = new Set(issues.flatMap(issue => issue.items.map(p => p.id)))
+  const labels = de ? { outside:'Außerhalb des Saals', overlap:'Überlappung', narrow:'Enger Durchgang' }
+    : { outside:'Outside room', overlap:'Overlap or contact', narrow:'Narrow passage' }
   function changeCorner(point: Point, index = selected) {
     setDraft(path.map((p, i) => i === index ? point : p))
   }
@@ -85,7 +107,23 @@ export default function Hall({ tables, sizes, save, guests }: {
   }
 
   return <section className="card hall">
-    {!draft && <form className="choices" onSubmit={event => {
+    {!draft && <div className="view-switch">
+      <button className="chip" aria-pressed={!three} onClick={() => setThree(false)}>2D</button>
+      <button className="chip" aria-pressed={three} onClick={() => setThree(true)}>3D</button>
+      <label>{de ? 'Gangbreite' : 'Walking gap'} · {target.toFixed(1)} m
+        <input type="range" min=".4" max="2" step=".1" value={target} onChange={e => setTarget(Number(e.target.value))} />
+      </label>
+    </div>}
+    {!draft && !!issues.length && <div className="warnings" role="status">
+      <strong>{de ? 'Grundriss prüfen' : 'Check layout'} · {issues.length}</strong>
+      {issues.map((issue,i) => <div key={i}>
+        {issue.items.map(p=>p.name).join(' + ')} · {labels[issue.kind]}
+        {issue.space !== undefined && ' · ' + issue.space.toFixed(2) + ' m'}
+      </div>)}
+    </div>}
+    {!draft && <p>{de ? 'Schätzung mit 50 cm pro Tischseite für Stühle. Laufwege vor Ort prüfen.'
+      : 'Estimated gaps allow 50 cm per table edge for chairs. Check actual routes at the venue.'}</p>}
+    {!draft && editable && !three && <form className="choices" onSubmit={event => {
       event.preventDefault()
       const fields = new FormData(event.currentTarget)
       const hall = { outline, width: Number(fields.get('width')), depth: Number(fields.get('depth')) }
@@ -128,7 +166,7 @@ export default function Hall({ tables, sizes, save, guests }: {
         <button className="btn" onClick={() => setDraft(undefined)}>{t('cancel')}</button>
       </div>
     </>}
-    {!draft && <div className="palette">
+    {!draft && editable && !three && <div className="palette">
       {presets.map(([german, english, x, y]) => <button key={english} className="chip" onClick={() => {
         const id = uid('fixture')
         const position = positions(outline, [...tables, ...fixtures, {}], width / depth).slice(-1)[0]
@@ -137,12 +175,13 @@ export default function Hall({ tables, sizes, save, guests }: {
         setCurrent(id)
       }}>+ {de ? german : english}</button>)}
     </div>}
-    <div className="zoom">
+    {!three && <div className="zoom">
       <button className="btn sm" disabled={zoom <= 1} onClick={() => setZoom(zoom - .5)}>−</button>
       {zoom * 100}%
       <button className="btn sm" disabled={zoom >= 5} onClick={() => setZoom(zoom + .5)}>+</button>
-    </div>
-    <p>{width} × {depth} m · {de ? '1 m Raster. Ziehen zum Verschieben, anklicken zum Bearbeiten und Platzieren von Gästen.'
+    </div>}
+    <p>{width} × {depth} m · {three ? (de ? 'Ziehen zum Drehen, mit zwei Fingern zoomen.' : 'Drag to orbit. Pinch or scroll to zoom.')
+      : !editable ? (de ? 'Nur Lesen' : 'View only') : de ? '1 m Raster. Ziehen zum Verschieben, anklicken zum Bearbeiten und Platzieren von Gästen.'
       : '1 m grid. Drag to move, click to edit or seat guests.'}</p>
     {!draft && [...tables, ...fixtures].some(tb => tb.position && !inside(outline, tb.position)) && <p>
       {de ? 'Objekte außerhalb der Wände werden automatisch neu platziert. Ziehen, um die Position festzulegen.'
@@ -150,7 +189,8 @@ export default function Hall({ tables, sizes, save, guests }: {
     </p>}
     {outside && <p role="alert">{de ? 'Objektmitte muss im Saal liegen.' : 'Keep the centre of the object inside the room.'}</p>}
     {!tables.length && <p>{t('noTables')}</p>}
-    <div className="floor-scroll" ref={viewport}>
+    {three && <Suspense fallback={<p>3D …</p>}><Room3D room={room} de={de} /></Suspense>}
+    <div hidden={three} className="floor-scroll" ref={viewport}>
       <div className="floor" style={{ width: w + 74, height: h + 74 }}>
         <div className="room-grid" style={{
           width: w, height: h, backgroundSize: scale + 'px ' + scale + 'px',
@@ -183,13 +223,13 @@ export default function Hall({ tables, sizes, save, guests }: {
           const point = drag?.id === table.id ? drag.point : slots[i]
           const occupied = isTable ? occupiedSeats(table, sizes) : 0
           const footprint = table.footprint ?? standard
-          return <button key={table.id} title={table.name}
+          return <button key={table.id} title={table.name} disabled={!editable} data-warning={flagged.has(table.id) || undefined}
             aria-label={table.name}
             className={isTable ? 'piece table-piece' + (occupied > table.capacity ? ' over' : '') : 'piece fixture'}
             style={{ left: 37 + point.x * w, top: 37 + point.y * h, ...footprintStyle(footprint, scale) }}
             onClick={e => { if (!e.detail) setCurrent(table.id) }}
             onPointerDown={e => {
-              if (!e.isPrimary || e.button !== 0) return
+              if (!editable || !e.isPrimary || e.button !== 0) return
               e.currentTarget.setPointerCapture(e.pointerId)
               setDrag({ id: table.id, start: { x: e.clientX, y: e.clientY }, origin: point, point })
             }}
@@ -229,7 +269,7 @@ export default function Hall({ tables, sizes, save, guests }: {
         })}
       </div>
     </div>
-    {!draft && <div className="palette inventory">
+    {!draft && editable && <div className="palette inventory">
       {[...tables, ...fixtures].map(i => <button className="chip" key={i.id} onClick={() => setCurrent(i.id)}>{i.name}</button>)}
     </div>}
     {item && <Inspector key={item.id} item={item} close={closeInspector}

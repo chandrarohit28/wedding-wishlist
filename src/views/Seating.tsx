@@ -25,6 +25,8 @@ const CAPACITY_PRESETS = [2, 4, 6, 8, 10, 12, 16, 20]
 
 export default function Seating() {
   const { data, t, lang, dispatch, userName } = useStore()
+  const { access } = useStore()
+  const editable = access.seating === 'edit'
   const user = userName ?? '?'
   const tables = data.seatingTables ?? []
 
@@ -178,16 +180,16 @@ export default function Seating() {
               : 'Includes companions and everyone except declines. Auto-arrange adds tables as needed.'}
           </div>}
         </div>
-        <button className="btn primary" onClick={() => setEditing('new')}>
+        {editable && <button className="btn primary" onClick={() => setEditing('new')}>
           + {t('addTable')}
-        </button>
+        </button>}
       </div>
 
       <div className="choices">
         <button className="chip" aria-pressed={!hall} onClick={() => setHall(false)}>{lang === 'de' ? 'Gäste & Tische' : 'Guests & tables'}</button>
         <button className="chip" aria-pressed={hall} onClick={() => { setEditing(null); setHall(true) }}>{lang === 'de' ? 'Saalplan' : 'Floor plan'}</button>
       </div>
-      {!hall && <>
+      {!hall && editable && <>
       <div className="card seat-progress-card">
         <div className="seat-progress-top">
           <div>
@@ -227,9 +229,9 @@ export default function Seating() {
           )}
           {/* import stays reachable even when everyone is seated — a new
               list typically brings new guests to seat */}
-          <button className="btn sm" onClick={() => setImportOpen((v) => !v)}>
+          {access.guests === 'edit' && <button className="btn sm" onClick={() => setImportOpen((v) => !v)}>
             ⤓ {t('importList')}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -253,7 +255,7 @@ export default function Seating() {
           </button>)}
         </div>
         <AssignGuests expanded table={table} tables={tables} free={freeSeats(table, sizes)} onMove={place} />
-      </>} /> : <>
+      </>} /> : !editable ? tables.map(tb => <div className="card" key={tb.id}><h3>{tb.name} · {occupiedSeats(tb,sizes)}/{tb.capacity}</h3>{tb.guestIds.map(guestLabel).join(', ')}</div>) : <>
       <div className="seat-tables">
         {tables.length === 0 && (
           <div className="card list empty seat-empty">

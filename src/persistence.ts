@@ -62,6 +62,12 @@ function migrate(data: AppData): AppData {
     return { ...t, status: (t.done ? 'done' : 'not-started') as Task['status'] }
   })
 
+  // Earliest local saves lacked edit metadata. Normalize it before a plan
+  // is shared so future submissions can require complete records.
+  for (const row of [...tasks, ...data.payments, ...guests, ...tables]) {
+    row.updatedAt ??= 0
+    row.updatedBy ??= 'Import'
+  }
   return {
     ...data,
     tasks,
@@ -81,7 +87,7 @@ function strings(...values: unknown[]) {
 }
 
 function money(n?: number) {
-  return n === undefined || (Number.isFinite(n) && n >= 0)
+  return n === undefined || (Number.isSafeInteger(Math.round(n * 100)) && Number.isFinite(n) && n >= 0)
 }
 
 function date(value?: string) {
@@ -91,6 +97,7 @@ function date(value?: string) {
 }
 
 function checkFootprint(f: Footprint) {
+  fields(f, 'width depth shape angle')
   check(['round', 'oval', 'rectangle', 'square'].includes(f.shape))
   check([f.width, f.depth].every(n => Number.isFinite(n) && n >= .2 && n <= 100))
   check(Number.isFinite(f.angle) && f.angle >= 0 && f.angle <= 360)
@@ -106,22 +113,51 @@ function records(rows: { id: string }[]) {
   }
 }
 
+function validCategory(id: string) {
+  return typeof id === 'string' && (CATEGORIES.some(c => c.id === id) ||
+    (/^custom:.{1,40}$/.test(id) && id.slice(7).trim()) ||
+    /^section:[a-zA-Z0-9_-]{1,128}$/.test(id))
+}
+
+function fields(row: object, allowed: string) {
+  const keys = allowed.split(' ')
+  check(Object.keys(row).every(key => keys.includes(key)))
+}
+
 // JSON enters the app both through file uploads and storage left by older versions.
 // Check the shape before migrating so missing arrays cannot silently erase records.
-export function parsePlan(raw: string): AppData {
+export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup'): AppData {
   const data = JSON.parse(raw) as AppData
+  const strict = mode === 'submission'
+  fields(data, 'tasks payments guests seatingTables settings activity sections')
+  if (strict) check(data.guests && data.seatingTables && data.settings)
   records(data.tasks)
   records(data.payments)
   records(data.activity)
   if (data.guests !== undefined) records(data.guests)
   if (data.seatingTables !== undefined) records(data.seatingTables)
+  if (data.sections !== undefined) records(data.sections)
+  const sections = new Set(data.sections?.map(c => c.id))
+  for (const section of data.sections ?? []) {
+    fields(section, 'id de en color icon')
+    check(validCategory(section.id))
+    for (const label of [section.de, section.en, section.icon]) {
+      check(typeof label === 'string' && label.trim() && label.length <= 80)
+    }
+    check(typeof section.color === 'string' && /^#[0-9a-f]{6}$/i.test(section.color))
+  }
 
   for (const row of [...data.tasks, ...data.payments, ...(data.guests ?? []), ...(data.seatingTables ?? [])]) {
     check(strings(row.updatedBy) && (row.updatedAt === undefined || Number.isFinite(row.updatedAt)))
+    if (strict) check(typeof row.updatedBy === 'string' && Number.isFinite(row.updatedAt))
   }
   for (const t of data.tasks) {
-    check(typeof t.title === 'string' && (CATEGORIES.some(c => c.id === t.category) ||
-      (typeof t.category === 'string' && /^custom:.{1,40}$/.test(t.category) && t.category.slice(7).trim())))
+    fields(t, 'id title notes category status done time timelineDay assignee assigneeId priority dueDate important updatedAt updatedBy completedAt completedBy')
+    check(typeof t.title === 'string' && t.title.trim() && validCategory(t.category))
+    if (t.category.startsWith('section:')) check(sections.has(t.category))
+    check(t.priority === undefined || ['low', 'medium', 'high'].includes(t.priority))
+    check(t.assigneeId === undefined || (typeof t.assigneeId === 'string' && t.assigneeId.trim()))
+    if ('done' in t) check(typeof t.done === 'boolean')
     check(TASK_STATUSES.includes(t.status) || (t.status == null && 'done' in t && typeof t.done === 'boolean'))
     check(strings(t.assignee, t.notes, t.completedBy) && date(t.dueDate))
     check(t.timelineDay === undefined || ['eve', 'am-tag', 'hidden'].includes(t.timelineDay))
@@ -130,43 +166,58 @@ export function parsePlan(raw: string): AppData {
     check(t.important === undefined || typeof t.important === 'boolean')
   }
   for (const p of data.payments) {
-    check(typeof p.name === 'string' && typeof p.currency === 'string')
+    fields(p, 'id name vendor amount paidAmount currency dueDate status notes updatedAt updatedBy')
+    check(typeof p.name === 'string' && p.name.trim() && typeof p.currency === 'string' && p.currency.trim())
     check(['paid', 'partial', 'open'].includes(p.status) && money(p.amount) && money(p.paidAmount))
     check(strings(p.vendor, p.notes) && date(p.dueDate))
   }
   for (const g of data.guests ?? []) {
-    check(typeof g.name === 'string' && strings(g.meal, g.table, g.notes))
+    fields(g, 'id name plusOne status meal table notes updatedAt updatedBy')
+    check(typeof g.name === 'string' && g.name.trim() && strings(g.meal, g.table, g.notes))
     check(['declined', 'confirmed', 'invited', 'pending'].includes(g.status))
     check(g.plusOne === undefined || (Number.isInteger(g.plusOne) && g.plusOne >= 0 && g.plusOne <= 59))
   }
   for (const t of data.seatingTables ?? []) {
-    check(typeof t.name === 'string' && Number.isSafeInteger(t.capacity) && t.capacity >= 1)
+    fields(t, 'id name capacity guestIds position footprint updatedAt updatedBy')
+    check(typeof t.name === 'string' && t.name.trim() && Number.isSafeInteger(t.capacity) && t.capacity >= 1)
     if (t.footprint !== undefined) checkFootprint(t.footprint)
+    if (t.position) fields(t.position, 'x y')
     if (t.position !== undefined) {
       check([t.position.x, t.position.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1))
     }
     check(Array.isArray(t.guestIds) && t.guestIds.every(id => typeof id === 'string'))
   }
   for (const a of data.activity) {
+    fields(a, 'id ts user message kind')
     check(['guest', 'payment', 'task', 'system', 'seating'].includes(a.kind))
     check(typeof a.user === 'string' && typeof a.message === 'string' && Number.isFinite(a.ts))
   }
   const s = data.settings
   if (s !== undefined) {
-    check(typeof s.coupleNames === 'string' && typeof s.currency === 'string')
+    fields(s, 'coupleNames weddingDate venue totalBudget currency hall fixtures')
+    check(typeof s.coupleNames === 'string' && typeof s.currency === 'string' && s.currency.trim())
     if (s.fixtures !== undefined) {
       records(s.fixtures)
       for (const f of s.fixtures) {
+        fields(f, 'id name position footprint')
+        fields(f.position, 'x y')
         check(!('guestIds' in f) && typeof f.name === 'string' && f.name.trim() && !data.seatingTables?.some(tb => tb.id === f.id))
         check([f.position.x, f.position.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1))
         checkFootprint(f.footprint)
       }
     }
     if (s.hall !== undefined) {
+      fields(s.hall, 'width depth outline')
       check(s.hall.outline === undefined || validOutline(s.hall.outline))
+      s.hall.outline?.forEach(p => fields(p, 'x y'))
       check([s.hall.width, s.hall.depth].every(n => Number.isFinite(n) && n >= 3 && n <= 100))
     }
     check(date(s.weddingDate) && strings(s.venue) && money(s.totalBudget))
+  }
+  // The server checks seat references against the full roster before accepting edits.
+  if (strict) {
+    check(data.tasks.every(t => TASK_STATUSES.includes(t.status)))
+    return data
   }
   return migrate(data)
 }

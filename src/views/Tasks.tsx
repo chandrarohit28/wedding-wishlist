@@ -415,6 +415,8 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
   const [title, setTitle] = useState(task.title)
   const { category, categoryField } = useCategoryField(task.category)
   const [assignee, setAssignee] = useState(task.assignee ?? '')
+  const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? '')
+  const { members } = useStore()
   const [dueDate, setDueDate] = useState(task.dueDate ?? '')
   const [status, setStatus] = useState<TaskStatus>(task.status)
   const [notes, setNotes] = useState(task.notes ?? '')
@@ -435,7 +437,8 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
         time: time || undefined,
         title: title.trim(),
         category,
-        assignee: assignee.trim() || undefined,
+        assigneeId: assigneeId || undefined,
+        assignee: members.find(m => m.id === assigneeId)?.name || assignee.trim() || undefined,
         dueDate: dueDate || undefined,
         status,
         notes: notes.trim() || undefined,
@@ -471,10 +474,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           <span>{t('timeline')} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
-        <label className="field">
-          <span>{t('assignee')}</span>
-          <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder={t('unassigned')} />
-        </label>
+        <Assignment id={assigneeId} name={assignee} change={id => { setAssigneeId(id); setAssignee('') }} rename={setAssignee} />
       </div>
       <div className="field-row">
         <label className="field">
@@ -528,6 +528,8 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
   const [title, setTitle] = useState('')
   const { category, categoryField } = useCategoryField(defaultCategory ?? 'sonstiges')
   const [assignee, setAssignee] = useState('')
+  const [assigneeId, setAssigneeId] = useState('')
+  const { members } = useStore()
   const [dueDate, setDueDate] = useState('')
   const [notes, setNotes] = useState('')
   const [time, setTime] = useState('')
@@ -544,7 +546,8 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
         time: time || undefined,
         title: title.trim(),
         category,
-        assignee: assignee.trim() || undefined,
+        assigneeId: assigneeId || undefined,
+        assignee: members.find(m => m.id === assigneeId)?.name || assignee.trim() || undefined,
         dueDate: dueDate || undefined,
         notes: notes.trim() || undefined,
         status: 'not-started',
@@ -573,10 +576,7 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
           <span>{t('timeline')} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
-        <label className="field">
-          <span>{t('assignee')}</span>
-          <input list="task-assignees" value={assignee} onChange={(e) => setAssignee(e.target.value)} />
-        </label>
+        <Assignment id={assigneeId} name={assignee} change={id => { setAssigneeId(id); setAssignee('') }} rename={setAssignee} />
       </div>
       <div className="field-row">
         <label className="field">
@@ -644,4 +644,23 @@ function useCategoryField(initial: CategoryId) {
       value={name} onChange={e => setName(e.target.value)} />}
   </div>
   return { category, categoryField }
+}
+function Assignment({ id, name, change, rename }: {
+  id: string; name: string; change: (id: string) => void; rename: (name: string) => void
+}) {
+  const { members, lang, t } = useStore()
+  return <div className="field">
+    {!!members.length && <label className="field">
+      <span>{lang === 'de' ? 'Teammitglied' : 'Team member'}</span>
+      <select value={id} onChange={e => change(e.target.value)}>
+        <option value="">{t('unassigned')}</option>
+        {members.map(m => <option key={m.id} value={m.id} disabled={m.access?.tasks === 'none' || (!!m.expires && m.expires <= Date.now())}>
+          {m.name}{members.some(x => x.name === m.name && x.id !== m.id) && ' · ' + m.id.slice(0,6)}
+        </option>)}
+      </select>
+    </label>}
+    {!id && <label className="field"><span>{t('assignee')}</span>
+      <input list="task-assignees" value={name} onChange={e => rename(e.target.value)} />
+    </label>}
+  </div>
 }
