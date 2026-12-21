@@ -46,16 +46,36 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
     [de?'Einladungen':'Invitations',320,320],[de?'Fahrdienst':'Transport',700,0],
     [de?'Dekoration':'Decorations',650,150],
   ]
+  const vendors:NonNullable<AppData['vendors']>=[
+    ['Villa Rosa','Venue','Location','Elena Vogt','08:00'],
+    ['Thyme & Salt','Catering','Catering','Theo Grant','14:00'],
+    ['Golden Hour','DJ','DJ','Max Klein','16:30'],
+    ['Rose Studio','Flowers','Blumen','Liv Hahn','10:00'],
+    ['Lumen Studio','Photography','Fotografie','Mila Stein','11:30'],
+    ['Sugar & Fig','Cake','Torte','Jonas Weber',''],
+  ].map(([name,en,german,contact,arrival],i)=>({
+    ...stamp,id:'v'+i,name,service:de?german:en,contact,arrival:arrival || undefined,stage:arrival?'booked':'contacted',
+    phone:'+1 202 555 010'+i,email:'vendor'+i+'@example.com',
+    followUp:arrival?undefined:new Date(Date.now()+4*86400000).toISOString().slice(0,10)
+  }))
+  const tasks=starterTasks(lang,'Alex',weddingDate).map((t,i) => ({...t, assignee:i%2?'Alex':'Sam',
+    status:i<5?'done' as const:i<7?'in-progress' as const:'not-started' as const, time:i===14?'18:00':i===15?'09:30':undefined}))
   return {
     ...buildSeedData(),
+    vendors,
     settings: { coupleNames: 'Alex & Sam', currency: '€', totalBudget: 20000, weddingDate, venue: 'Villa Rosa',
       hall: { width: 26, depth: 18 }, fixtures: [
         { id:'dance', name: de ? 'Tanzfläche' : 'Dance floor', position:{x:.5,y:.5}, footprint:{width:4,depth:4,angle:0,shape:'square'} },
         { id:'stage', name:de?'Bühne':'Stage', position:{x:.5,y:.86}, footprint:{width:4,depth:2,angle:0,shape:'rectangle'} },
         { id:'bar', name:'Bar', position:{x:.5,y:.12}, footprint:{width:4,depth:1,angle:0,shape:'rectangle'} },
       ] },
-    tasks: starterTasks(lang,'Alex',weddingDate).map((t,i) => ({...t, assignee:i%2?'Alex':'Sam',
-      status:i<5?'done':i<7?'in-progress':'not-started', time:i===14?'18:00':i===15?'09:30':undefined})),
+    tasks:[...tasks,...[
+      ['13:00','Ceremony','Trauung','Alex'],
+      ['15:30','Family photographs','Familienfotos','Sam'],
+      ['18:00','Dinner','Abendessen','Sam'],
+      ['20:00','First dance','Eröffnungstanz','Alex']
+    ].map(([time,en,german,assignee],i)=>({...stamp,id:'day'+i,time,title:de?german:en,
+      category:'am-tag' as const,status:'not-started' as const,assignee,dueDate:weddingDate}))],
     guests,
     seatingTables: Array.from({length:12},(_,i)=>{
       // Pair households at eight tables, then seat the singles and their companions.
@@ -67,7 +87,7 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
         position:{x:[.115,.3,.7,.885][i%4],y:[.18,.5,.82][Math.floor(i/4)]},
         footprint:{shape:rectangular?'rectangle' as const:'round' as const,width:rectangular?3:2,depth:rectangular?1.3:2,angle:0}}
     }),
-    payments: expenses.map(([name,amount,paidAmount],i)=>({...stamp,id:'p'+i,name,currency:'€',
+    payments: expenses.map(([name,amount,paidAmount],i)=>({...stamp,id:'p'+i,name,currency:'€',vendor:vendors[i]?.name,vendorId:vendors[i]?.id,
       amount,paidAmount,status:amount===paidAmount?'paid':paidAmount?'partial':'open',
       dueDate:new Date(Date.parse(weddingDate)-(10+i*7)*86400000).toISOString().slice(0,10)})),
     activity:[{id:'sample',ts:Date.now(),user:'Alex',kind:'system',message:de?'Testplan erstellt':'Created demo wedding'}],

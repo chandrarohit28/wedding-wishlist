@@ -3,6 +3,7 @@ export type Access = {
   admin: boolean
   tasks: Permission | 'assigned-read' | 'assigned-edit'
   payments: Permission
+  vendors: Permission
   budget: boolean
   guests: Permission
   seating: Permission
@@ -11,11 +12,11 @@ export type Access = {
 export type Member = { id: string; name: string; access: Access }
 
 export const adminAccess: Access = {
-  admin: true, tasks: 'edit', payments: 'edit', budget: true, guests: 'edit', seating: 'edit',
+  admin: true, tasks: 'edit', payments: 'edit', vendors:'edit', budget: true, guests: 'edit', seating: 'edit',
 }
 
 export const defaultAccess: Access = {
-  admin: false, tasks: 'assigned-read', payments: 'none', budget: false, guests: 'none', seating: 'none',
+  admin: false, tasks: 'assigned-read', payments: 'none', vendors:'none', budget: false, guests: 'none', seating: 'none',
 }
 
 function permission(value: unknown): value is Permission {
@@ -25,10 +26,10 @@ function permission(value: unknown): value is Permission {
 // Admin membership can only be created by the server, never via an invitation or edit.
 export function parseAccess(raw: unknown): Access {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid access')
-  const { admin, tasks, payments, budget, guests, seating } = raw as Partial<Access>
+  const { admin, tasks, payments, vendors='none', budget, guests, seating } = raw as Partial<Access>
   if (admin !== false || typeof budget !== 'boolean' ||
       !(permission(tasks) || tasks === 'assigned-read' || tasks === 'assigned-edit') ||
-      !permission(payments) || !permission(guests) || !permission(seating) ||
+      !permission(vendors) || !permission(payments) || !permission(guests) || !permission(seating) ||
       (seating !== 'none' && guests === 'none')) throw new Error('Invalid access')
-  return { admin, tasks, payments, budget, guests, seating }
+  return { admin, tasks, payments, vendors, budget, guests, seating }
 }

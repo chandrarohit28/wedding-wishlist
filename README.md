@@ -17,7 +17,9 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open http://127.0.0.1:
 | Permission | Available choices |
 | --- | --- |
 | Tasks | Hidden, view all, edit all including sections, view assigned, update assigned status and notes |
-| Payments | Hidden, view or edit individual costs and totals |
+| Payments | Hidden, view or edit individual costs and totals, including the vendor name on each payment |
+| Vendors | Hidden, view or edit contacts, follow-up dates, contract links and arrival status. Existing teammates start with no vendor access |
+| Wedding Day | Available with full task viewing or editing rights. Arrivals additionally require vendor access |
 | Total budget | Separate visibility switch. Only the admin can change settings |
 | Guests | Hidden, view or edit, including names, meal information and notes |
 | Seating | Hidden, view or edit. Requires guest visibility |
@@ -37,7 +39,8 @@ The welcome screen offers **Test the app** in an isolated in-memory demo. The de
 - Use one currency per plan. A budget or payment locks the currency. Costs without a quote count only their recorded payments.
 - A guest represents a party of up to 60 people. Auto-arrange places parties together, excludes declined invitations and adds tables as needed. Increasing capacity is opt-in. Review the actual venue layout before confirming the arrangement.
 
-- Link tasks to either timeline day. Unlinking keeps the original task and deadline.
+- Use **Vendors** to track a shortlist, contact details, follow-up dates, booking status and HTTPS contract links. Keep contract permissions restricted at the file host. Select the vendor name when adding a payment to link it to the record. Deleting the vendor keeps payments and their saved name.
+- **Wedding Day** combines tasks and booked vendor arrivals in time order. Choose Day before or Wedding day. Link existing tasks, add new ones or mark arrivals. Unlinking keeps the original task and deadline. Focus mode hides planning controls. The schedule uses the device's local date and time for live updates. Tasks without a time appear last.
 - In Guests, choose Single person or Family after selecting Add guest. Enter the full name for an individual and expand their row to view companions. Each person has a separate RSVP and meal. Use the full household name (for example, Family Sandra Lopez) and mark children on their own rows. Expand the family summary to see members and children. Reuse the same label to add relatives later. Use distinct labels for households with the same surname.
 - In Seating plan, expand Still unseated to search by person or family and assign a table directly. Alternatively, choose a table shape, then assign individuals or seat the confirmed members of a family together. Drag a guest to a free numbered seat or onto another guest to swap, or select two seats by tapping or using the keyboard. Named relatives can sit separately. Unnamed companions stay with their lead guest when moving between tables. Automatic seating includes guests awaiting replies only when selected. In Floor plan, edit room corners, dimensions, rotation and fixtures in 2D. Switch to 3D to orbit, zoom or see the room from guest height with WebGL.
 - Use Sort by and the direction button on lists. Payment rows show paid progress before expansion. A striped bar indicates an advance with the total still unknown. Use the chapter bar to switch chapters and see progress. Choose a chapter suggests additional topics and Add task suggests titles. Select a chapter to see its tasks, then use Ideas beside Choose a chapter to browse suggestions. Tasks default to due date order.

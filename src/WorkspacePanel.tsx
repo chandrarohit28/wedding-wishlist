@@ -67,7 +67,7 @@ function Rights({ value, change }: { value: Access; change: (rights: Access) => 
   const de = lang === 'de'
   const options = { none: de ? 'Ausgeblendet' : 'Hidden', read: de ? 'Lesen' : 'View', edit: de ? 'Bearbeiten' : 'Edit' }
   return <div className="rights">
-    {(['tasks','payments','guests','seating'] as const).map(key =>
+    {(['tasks','payments','vendors','guests','seating'] as const).map(key =>
       <label className="field" key={key}><span>{t(key)}</span>
         <select value={value[key]} onChange={event => {
           const next = { ...value, [key]: event.target.value }
@@ -84,8 +84,8 @@ function Rights({ value, change }: { value: Access; change: (rights: Access) => 
       </label>)}
     <label><input type="checkbox" checked={value.budget} onChange={e => change({...value, budget:e.target.checked})} />
       {de ? 'Gesamtbudget anzeigen' : 'Show total budget'}</label>
-    <small>{de ? 'Eigene Aufgaben erlauben nur Status und Notizen. Der Sitzplan benötigt Lesezugriff auf Gäste. Zahlungen zeigen alle Einzelbeträge.' :
-      'Assigned updates cover status and notes only. Seating requires guest access. Payments show individual costs and totals.'}</small>
+    <small>{de ? 'Eigene Aufgaben erlauben nur Status und Notizen. Der Sitzplan benötigt Lesezugriff auf Gäste. Zahlungen zeigen Einzelbeträge. Anbieterzugriff umfasst Kontakte und Vertragslinks.' :
+      'Assigned updates cover status and notes only. Seating requires guest access. Payments show costs and totals. Vendor access includes contacts and contract links.'}</small>
   </div>
 }
 

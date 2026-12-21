@@ -464,7 +464,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
       <div className="field-row">
         {categoryField}
         <label className="field">
-          <span>{t('timeline')} · HH:mm</span>
+          <span>{lang==='de'?'Uhrzeit':'Time'} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
         <Assignment id={assigneeId} name={assignee} change={id => { setAssigneeId(id); setAssignee('') }} rename={setAssignee} />
@@ -572,7 +572,7 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
       <div className="field-row">
         {!fixed && categoryField}
         <label className="field">
-          <span>{t('timeline')} · HH:mm</span>
+          <span>{lang==='de'?'Uhrzeit':'Time'} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
         <Assignment id={assigneeId} name={assignee} change={id => { setAssigneeId(id); setAssignee('') }} rename={setAssignee} />

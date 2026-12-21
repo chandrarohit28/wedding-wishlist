@@ -18,8 +18,8 @@ export function BackupControls() {
     try {
       const plan = parsePlan(await file.text())
       const summary = en
-        ? `${plan.tasks.length} tasks, ${plan.guests.length} guests, ${plan.payments.length} payments`
-        : `${plan.tasks.length} Aufgaben, ${plan.guests.length} Gäste, ${plan.payments.length} Zahlungen`
+        ? `${plan.tasks.length} tasks, ${plan.guests.length} guests, ${plan.payments.length} payments, ${plan.vendors?.length ?? 0} vendors`
+        : `${plan.tasks.length} Aufgaben, ${plan.guests.length} Gäste, ${plan.payments.length} Zahlungen, ${plan.vendors?.length ?? 0} Anbieter`
       const warning = en
         ? 'Replace the entire plan on this device and reload? Unsaved edits will be lost.'
         : 'Gesamten Plan auf diesem Gerät ersetzen und neu laden? Ungespeicherte Änderungen gehen verloren.'
@@ -35,8 +35,8 @@ export function BackupControls() {
 
   return <section className="backup-controls">
     <p>{en
-      ? 'Saved in this browser only. Keep backups private. They include guest and payment details.'
-      : 'Nur in diesem Browser gespeichert. Sicherungen enthalten Gäste- und Zahlungsdaten. Bitte vertraulich aufbewahren.'}</p>
+      ? 'Saved in this browser only. Keep backups private. They include guest, vendor and payment details.'
+      : 'Nur in diesem Browser gespeichert. Sicherungen enthalten Gäste-, Anbieter- und Zahlungsdaten. Bitte vertraulich aufbewahren.'}</p>
     <button className="btn sm" type="button" onClick={() => downloadPlan(JSON.stringify(data))}>
       {en ? 'Download backup' : 'Sicherung herunterladen'}
     </button>{' '}

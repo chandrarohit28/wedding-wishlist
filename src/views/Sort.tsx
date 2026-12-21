@@ -32,13 +32,11 @@ export function useSort<T>(fields: Record<string, Field<T>>, initial: string, de
   return {control,compare,key}
 }
 
-export function useTaskSort(timeline=false) {
-  const {lang,t}=useStore()
+export function useTaskSort() {
+  const {t}=useStore()
   return useSort<Task>({
-    ...(timeline
-      ? {time:[lang==='de'?'Uhrzeit':'Time',(x:Task)=>x.time] as Field<Task>}
-      : {due:[t('dueDate'),(x:Task)=>x.dueDate] as Field<Task>}),
+    due:[t('dueDate'),x=>x.dueDate],
     status:[t('status'),x=>TASK_STATUSES.indexOf(x.status)],
     assignee:[t('assignee'),x=>x.assignee],
-  },timeline?'time':'due')
+  },'due')
 }

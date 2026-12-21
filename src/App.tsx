@@ -1,6 +1,6 @@
 import WorkspacePanel, { Credentials, joining } from './WorkspacePanel'
 import { useEffect, useRef, useState } from 'react'
-import { Cloud, Clock, ArrowRight, Flower2, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
+import { Cloud, CalendarHeart, Store, ArrowRight, Flower2, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
 import { useStore } from './store'
 import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
@@ -10,12 +10,14 @@ import Seating from './views/Seating'
 import Activity from './views/Activity'
 import { BackupControls } from './BackupControls'
 import { currencies } from './money'
-import Timeline from './views/Timeline'
+import WeddingDay from './views/WeddingDay'
+import Vendors from './views/Vendors'
+import './wedding.css'
 import ThemePicker from './ThemePicker'
 import { demo, demoEnabled } from './demo'
 import LimitedTasks from './views/LimitedTasks'
 
-const icons = { dashboard: LayoutDashboard, tasks: CheckSquare, payments: Wallet, guests: Users, seating: Armchair, timeline: Clock, activity: History }
+const icons = { dashboard: LayoutDashboard, tasks: CheckSquare, payments: Wallet, vendors: Store, guests: Users, seating: Armchair, timeline: CalendarHeart, activity: History }
 export type Tab = keyof typeof icons
 export type { Lang } from './i18n'
 
@@ -35,7 +37,7 @@ export default function App() {
     location.hash = 'demo'
     location.reload()
   }}>{de ? 'App testen' : 'Test the app'}</button>
-  const visible = (id: Tab) => id === 'timeline' ? access.tasks === 'edit' : id === 'dashboard' || (id === 'activity'
+  const visible = (id: Tab) => id === 'timeline' ? (access.tasks === 'edit' || access.tasks === 'read') : id === 'dashboard' || (id === 'activity'
     ? access.admin && showActivity : access[id] !== 'none')
   function open(which: typeof panel) {
     setPanel(which)
@@ -106,9 +108,10 @@ export default function App() {
           }} />}
         {tab === 'tasks' && visible('tasks') && (access.tasks === 'edit' ? <Tasks focus={taskFocus} /> : <LimitedTasks />)}
         {tab === 'payments' && visible('payments') && <Payments />}
+        {tab === 'vendors' && visible('vendors') && <Vendors />}
         {tab === 'guests' && visible('guests') && <Guests />}
         {tab === 'seating' && visible('seating') && <Seating />}
-        {tab === 'timeline' && visible('timeline') && <Timeline />}
+        {tab === 'timeline' && visible('timeline') && <WeddingDay />}
         {tab === 'activity' && visible('activity') && <Activity />}
       </main>
     </>}

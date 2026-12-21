@@ -22,6 +22,7 @@ import type {
   Guest,
   Payment,
   SeatingTable,
+  Vendor,
   Settings,
   Task,
   TaskStatus,
@@ -42,6 +43,8 @@ export type Action =
   | { type: 'addTask'; task: Task; user: string }
   | { type: 'updateTask'; task: Task; user: string }
   | { type: 'deleteTask'; id: string; user: string }
+  | { type:'saveVendor'; vendor:Vendor }
+  | { type:'deleteVendor'; id:string }
   | { type: 'addPayment'; payment: Payment; user: string }
   | { type: 'updatePayment'; payment: Payment; user: string }
   | { type: 'deletePayment'; id: string; user: string }
@@ -123,6 +126,20 @@ export function reducer(state: State, action: Action): State {
       return task
         ? { ...state, data: log(data, user, `${en ? 'Deleted task' : 'gelöscht'} „${task.title}“`, 'task') }
         : { ...state, data }
+    }
+    case 'saveVendor': {
+      const current=state.data.vendors ?? []
+      const record={...action.vendor,updatedBy:user,updatedAt:Date.now()}
+      const vendors=current.some(v=>v.id===record.id)
+        ? current.map(v=>v.id===record.id?record:v) : [...current,record]
+      return {...state,data:log({...state.data,vendors},user,(en?'Saved vendor · ':'Anbieter gespeichert · ')+record.name,'system')}
+    }
+    case 'deleteVendor': {
+      const current=state.data.vendors ?? []
+      const record=current.find(v=>v.id===action.id)
+      if(!record) return state
+      const vendors=current.filter(v=>v.id!==action.id)
+      return {...state,data:log({...state.data,vendors},user,(en?'Removed vendor · ':'Anbieter entfernt · ')+record.name,'system')}
     }
     case 'addPayment': {
       if (state.data.payments.some(p => p.id === action.payment.id)) return state

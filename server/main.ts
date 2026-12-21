@@ -50,7 +50,8 @@ const cookieHeader = (token: string) => cookie + '=' + token + '; Path=/; HttpOn
 type Row = { id: string; name: string; wedding: string; rights: string; expires: number | null }
 type Current = Row & { revision: number; plan: string }
 function identity(row: Row): Member {
-  return { id: row.id, name: row.name, access: JSON.parse(row.rights) }
+  const rights=JSON.parse(row.rights)
+  return { id: row.id, name: row.name, access: rights.admin ? adminAccess : parseAccess(rights) }
 }
 function current(session: string) {
   const row = db.prepare(`SELECT m.*, w.plan, w.revision FROM sessions s JOIN members m ON m.id=s.member

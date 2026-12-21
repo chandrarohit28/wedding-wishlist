@@ -19,6 +19,7 @@ const plan: AppData = {
     { id: 'section:secret', en: 'Secret', de: 'Geheim', color: '#37614b', icon: '◆' },
   ],
   guests: [{ ...stamp, id: 'g', name: 'Jo', status: 'confirmed', plusOne: 1, table: 'secret' }],
+  vendors:[{...stamp,id:'v',name:'Rose Studio',service:'Florist',stage:'booked',phone:'123456789'}],
   payments: [{ ...stamp, id: 'p', name: 'Venue', amount: 15, currency: '€', status: 'open' }],
   seatingTables: [{ ...stamp, id: 't', name: 'secret', capacity: 2, guestIds: ['g'] }],
 }
@@ -52,6 +53,21 @@ describe('member permissions', () => {
     expect(view.settings.totalBudget).toBeUndefined()
     expect(view.payments).toEqual([])
     expect(projectPlan(plan, member({ tasks: 'none' })).sections).toEqual([])
+  })
+
+  it('keeps vendor records private by default, including older grants',()=>{
+    const old={...defaultAccess}
+    Reflect.deleteProperty(old,'vendors')
+    expect(parseAccess(old).vendors).toBe('none')
+    expect(projectPlan(plan,member({payments:'edit'})).vendors).toEqual([])
+    const view=projectPlan(plan,member({vendors:'read'}))
+    expect(view.vendors).toEqual(plan.vendors)
+    expect(view.payments).toEqual([])
+    expect(()=>edit({vendors:'read',tasks:'edit'},d=>{d.vendors=[]})).toThrow()
+    expect(()=>edit({vendors:'edit'},d=>{d.payments=plan.payments})).toThrow()
+    const saved=edit({vendors:'edit'},d=>{d.vendors![0].arrived=true})
+    expect(saved.vendors![0]).toMatchObject({arrived:true,updatedBy:'Sam'})
+    expect(saved.payments).toEqual(plan.payments)
   })
 
   it('grants budget separately from payments', () => {

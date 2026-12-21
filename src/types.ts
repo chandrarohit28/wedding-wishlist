@@ -54,10 +54,29 @@ export interface Task {
 
 export type PaymentStatus = 'open' | 'partial' | 'paid'
 
+export const VENDOR_STAGES = ['shortlist','contacted','booked','cancelled'] as const
+export interface Vendor {
+  id:string
+  name:string
+  service:string
+  stage:typeof VENDOR_STAGES[number]
+  contact?:string
+  phone?:string
+  email?:string
+  contract?:string
+  followUp?:string
+  arrival?:string
+  arrived?:boolean
+  notes?:string
+  updatedAt:number
+  updatedBy:string
+}
+
 export interface Payment {
   id: string
   name: string
   vendor?: string
+  vendorId?: string
   amount?: number // total cost (Gesamtbetrag)
   paidAmount?: number // paid so far / down payment (Anzahlung)
   currency: string
@@ -136,6 +155,7 @@ export interface AppData {
   sections?: Category[]
   tasks: Task[]
   payments: Payment[]
+  vendors?: Vendor[]
   guests: Guest[]
   activity: ActivityItem[]
   settings: Settings

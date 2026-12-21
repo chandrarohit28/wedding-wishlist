@@ -37,7 +37,7 @@ export default function Payments() {
     due:[t('dueDate'),p=>p.dueDate],
     remaining:[t('remaining'),p=>p.amount == null ? undefined : paymentRemaining(p)],
   },'smart',(a,b)=>Number(paymentStatusOf(a)==='paid')-Number(paymentStatusOf(b)==='paid') || byDeadline(a,b))
-  const matches = data.payments.filter(p => [p.name, p.vendor, p.notes]
+  const matches = data.payments.filter(p => [p.name, data.vendors?.find(v=>v.id===p.vendorId)?.name ?? p.vendor, p.notes]
     .some(field => field?.toLowerCase().includes(query.trim().toLowerCase())))
   const rows = matches.filter(p => filter === 'all' || (filter === 'overdue' ? overdue(p) : paymentStatusOf(p) === filter))
     .sort(sort.compare)
@@ -104,7 +104,8 @@ export default function Payments() {
 }
 
 function PaymentRow({ p }: { p: Payment }) {
-  const { t, lang, dispatch, userName, money, de, statusLabel, access } = usePayments()
+  const { t, lang, dispatch, userName, money, de, statusLabel, access, data } = usePayments()
+  const vendorName=data.vendors?.find(v=>v.id===p.vendorId)?.name ?? p.vendor
   const [advance, setAdvance] = useState('')
   const [editing, setEditing] = useState(false)
   const status = paymentStatusOf(p)
@@ -132,7 +133,7 @@ function PaymentRow({ p }: { p: Payment }) {
           <span className="pay-bar-fill" style={{width:progress===undefined?'100%':progress+'%'}} />
         </span>
       </summary>
-      {p.vendor && <div className="pay-vendor">{p.vendor}</div>}
+      {vendorName && <div className="pay-vendor">{vendorName}</div>}
       {p.notes && <div className="pay-vendor">{p.notes}</div>}
       {p.dueDate && <div className={'pay-due-date ' + (overdue(p) ? 'plan-warning' : '')}>
         {overdue(p) ? t('overdueTasks') : t('dueDate')} · {fmtDate(p.dueDate, lang)}
@@ -175,11 +176,12 @@ function PaymentRow({ p }: { p: Payment }) {
 }
 
 function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => void }) {
-  const { t, dispatch, userName, currency, de, money } = usePayments()
+  const { t, dispatch, userName, currency, de, money, data } = usePayments()
   const [name, setName] = useState(p?.name ?? '')
   const [amount, setAmount] = useState(p?.amount == null ? '' : String(p.amount))
   const [paid, setPaid] = useState(p ? String(paymentPaid(p)) : '')
-  const [vendor, setVendor] = useState(p?.vendor ?? '')
+  const previous=data.vendors?.find(v=>v.id===p?.vendorId)?.name ?? p?.vendor ?? ''
+  const [vendor, setVendor] = useState(previous)
   const [dueDate, setDueDate] = useState(p?.dueDate ?? '')
   const [notes, setNotes] = useState(p?.notes ?? '')
   const [initialVersion] = useState(p?.updatedAt)
@@ -200,6 +202,8 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
       paidAmount: unchanged ? p.paidAmount : deposit,
       status: unchanged ? paymentStatusOf(p) : total != null && total === deposit ? 'paid' : deposit ? 'partial' : 'open',
       vendor: vendor.trim() || undefined,
+      vendorId: data.vendors?.find(v=>v.name.toLowerCase()===vendor.trim().toLowerCase())?.id ??
+        (vendor===previous ? p?.vendorId : undefined),
       dueDate: dueDate || undefined,
       notes: notes.trim() || undefined,
       currency,
@@ -237,7 +241,10 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
       <div className="field-row">
         <label className="field">
           <span>{t('vendor')}</span>
-          <input value={vendor} onChange={e => setVendor(e.target.value)} />
+          <input list={'vendors-'+(p?.id ?? 'new')} value={vendor} onChange={e => setVendor(e.target.value)} />
+          <datalist id={'vendors-'+(p?.id ?? 'new')}>
+            {data.vendors?.map(v=><option key={v.id} value={v.name}>{v.service}</option>)}
+          </datalist>
         </label>
         <label className="field">
           <span>{t('dueDate')}</span>
