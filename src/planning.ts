@@ -22,6 +22,13 @@ export function paymentPaid(p: Payment): number {
   return cents(Math.max(p.paidAmount ?? 0, settled)) / 100
 }
 
+// Keep a dated delta for each deposit, settlement or correction. Never infer dates for old balances.
+export function withTransaction(previous:Payment|undefined, next:Payment, date:string):Payment {
+  const change=cents(paymentPaid(next))-cents(previous ? paymentPaid(previous) : 0)
+  if (!change) return next
+  return {...next, transactions:[...(previous?.transactions ?? []),{date,amount:change/100}]}
+}
+
 export function paymentRemaining(p: Payment): number {
   return Math.max(0, cents(p.amount ?? 0) - cents(paymentPaid(p))) / 100
 }

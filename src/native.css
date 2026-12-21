@@ -1,0 +1,261 @@
+.native {
+  --touch: 48px;
+  --gutter: 16px;
+  --row-gap: 12px;
+}
+.native .app {padding-bottom:var(--gutter)}
+.native .app-header {padding:4px var(--gutter); background:var(--bg); flex-wrap:wrap}
+.native .wordmark {letter-spacing:-.03em}
+.native .app-header :is(.theme-picker,.lang-switch,.profile) {
+  min-height:var(--touch); min-width:var(--touch); justify-content:center;
+  border:none; background:none; color:var(--accent); padding:4px;
+}
+.native .header-right {gap:0}
+.native .profile span {display:none}
+.native .demo-banner {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 var(--gutter); margin:0; border-radius:0; font-size:14px;
+}
+.native .demo-banner button,.native .more-back {
+  background:none; border:none; color:var(--accent); font-weight:600; min-height:var(--touch); padding:0;
+}
+.native .content {padding:var(--gutter)}
+.native .more-list button,.native .more-back {
+  display:flex; align-items:center; gap:var(--row-gap);
+}
+.native .more-list button {
+  width:100%; min-height:var(--touch); padding:var(--gutter) 0;
+  background:none; border:none; border-bottom:1px solid var(--line); text-align:left;
+  color:var(--ink); font:550 1rem var(--font-ui);
+}
+.native .more-list svg {color:var(--accent)}
+.native .more-list svg:last-child {margin-left:auto}
+.native .more-list button:active {background:var(--accent-soft)}
+.native .view-title {letter-spacing:-.03em; overflow-wrap:anywhere}
+.native .view-head {flex-wrap:wrap; gap:var(--row-gap)}
+.native :is(.view-head,.view-switch,.backup-controls) .btn,
+.native :is(.chapter-grid button,.cat-row,.deadline,.dismiss,.export-calendar) {min-height:var(--touch)}
+.native .dismiss {min-width:var(--touch)}
+.native :is(input,textarea,select):not([type=checkbox],[type=radio]) {font-size:1rem}
+.native .days>section {border-top:1px solid var(--line)}
+.native .ring {display:none}
+.native .app * {animation:none}
+.native .app .btn {transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+@media(prefers-reduced-motion:reduce) {
+  .native .app * {transition:none!important;scroll-behavior:auto!important}
+  .native .btn:enabled:active {transform:none}
+}
+@media(max-width:370px) {
+  .native .app-header {padding-inline:8px}
+  .native .header-right {margin-left:auto}
+}
+
+.native .ledger progress {width:1px; height:1px}
+.native .app-header button,.native .app .chip,.native .app .search {box-shadow:none}
+.native .app .chip,.native .task-status {min-height:var(--touch)}
+.native .sort-bar button,.native .row-btn,.native .moment .day-check {
+  min-width:var(--touch); min-height:var(--touch); justify-content:center;
+}
+.native .sort-bar label {min-width:0; flex:1; justify-content:flex-end}
+.native .sort-bar select {min-width:0; min-height:var(--touch)}
+.native .sort-bar {flex-wrap:nowrap}
+.native .timeline {border:none; padding-inline:0; background:none}
+.native .app .t-meta svg,.native .due svg {vertical-align:middle}
+.native .app .view-sub {overflow-wrap:anywhere}
+.native .app .view-head h2 {margin:0}
+.native .app .moment {opacity:1}
+@media(max-width:370px) {
+  .native .sort-bar label {font-size:0;gap:0}
+  .native .sort-bar select {width:100%;max-width:none}
+}
+
+.native .welcome-panel .demo-start {
+  display:flex; min-height:var(--touch); margin:var(--gutter) auto 0;
+  background:none; border:none; color:var(--accent); box-shadow:none;
+}
+.native .welcome-panel .setup {padding-top:var(--row-gap)}
+.native .seat-toolbar .btn {min-height:var(--touch); padding-inline:8px}
+.native .seat-progress-card label {min-height:var(--touch); align-items:center}
+.native .seat-progress-card input[type=checkbox] {width:20px; height:20px; flex:none}
+
+.native .app-header,.native .cat-tabs {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  background:var(--bg);
+}
+.native .task-options {
+  display:flex;align-items:center;background:none;border:none;color:var(--accent);min-height:44px;
+  width:100%;
+  justify-content:space-between;
+  padding:0;
+  text-align:left;
+}
+.native .task-options[aria-expanded=true] svg {transform:rotate(90deg)}
+.native .task-table .task-row .cell-cat {display:none}
+.native .task-table .task-row :is(.cell-status,.cell-due) {grid-row:2}
+@media(max-width:700px) {
+  .native .task-table .task-row {
+    content-visibility:auto;
+    contain-intrinsic-block-size:auto 155px;
+  }
+}
+
+.native .app:not(.welcome) {padding-bottom:90px}
+.native .quick-nav {
+  position:fixed; z-index:120; inset:auto 0 0; display:flex; background:var(--card);
+  border-top:1px solid var(--line); padding:6px; box-shadow:0 -4px 18px #412a1909;
+}
+.native .quick-nav button,.native .section-drawer button {
+  display:flex;align-items:center;gap:12px;min-height:48px;border:0;background:none;
+  color:var(--ink-2);font:550 16px var(--font-ui);border-radius:14px;padding:8px 12px;
+}
+.native .quick-nav button {
+  flex:1;min-width:0;flex-direction:column;justify-content:center;gap:4px;
+  font-size:12px;padding:6px 1px;overflow-wrap:anywhere;
+}
+.native :is(.quick-nav,.section-drawer) button[aria-current] {
+  background:var(--accent-soft);color:var(--accent-deep);
+}
+.native .app dialog.section-drawer {
+  position:fixed;inset:0 auto 0 0;margin:0;width:min(86vw,350px);max-width:none;
+  height:100%;max-height:100%;padding:16px;border:0;border-radius:0 24px 24px 0;
+  background:var(--card);color:var(--ink);overflow-y:auto;overscroll-behavior:contain;
+}
+.native .section-drawer nav {border-block:1px solid var(--line);padding-block:10px;margin-block:12px}
+.native .section-drawer nav button {width:100%}
+.native .section-drawer header,.native .section-drawer label {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.native .section-drawer strong {font:italic 26px Georgia;color:var(--accent)}
+.native .section-drawer select {flex:1;min-height:44px;margin:4px 0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px}
+.native:has(dialog[open]) {overflow:hidden}
+.native .app .back-top {bottom:90px}
+@keyframes enter-view {from{opacity:.25;translate:0 7px}to{opacity:1;translate:0 0}}
+@keyframes enter-menu {from{translate:-100%}to{translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+  .native .app main.content {animation:enter-view 320ms cubic-bezier(.22,.74,.28,1)}
+  .native .app dialog.section-drawer[open] {animation:enter-menu 340ms cubic-bezier(.22,.74,.28,1)}
+  .native .quick-nav button {transition:background-color .25s,color .25s}
+}
+.native[data-theme=orange] {
+  --bg:#fff6ec;--card:#fffdfa;--accent:#a53e08;--accent-deep:#792908;--accent-soft:#ffe1c1;
+  --line:#efd4ba;--pink:#b34c09;--grad:linear-gradient(110deg,#b64309,#f69335);
+}
+.native[data-theme=pink] {
+  --bg:#fff5fa;--card:#fffcfe;--ink:#421d35;--ink-2:#71435d;--accent:#a02164;
+  --accent-deep:#761448;--accent-soft:#ffdeee;--line:#f1d0e0;--pink:#b4256a;
+  --grad:linear-gradient(110deg,#ac2366,#f282b3);
+}
+
+.native .budget-head {background:var(--accent-soft);padding:20px;display:grid;gap:8px;border-radius:20px;margin-block:14px}
+.native .budget-head strong {font:32px Georgia;overflow-wrap:anywhere}
+.native .budget-head progress {width:100%;height:8px;accent-color:var(--accent)}
+.native .budget-group {min-width:0;display:grid;gap:10px;margin-block:16px}
+.native .budget-group header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.native .budget-group h3 {margin:0;overflow-wrap:anywhere}
+.native .budget-group small {color:var(--ink-2)}
+.native .vendor-jump {display:flex;align-items:center;gap:5px;border:none;background:none;color:var(--accent);padding:0;min-height:44px;text-align:left;font:550 14px var(--font-ui);overflow-wrap:anywhere}
+.native .budget-group .field {min-width:0;width:100%}
+.native .task-options ~ .sort-bar {position:static}
+.native .chapter-ideas .ideas summary {display:none}
+.native .chapter-ideas .ideas {box-shadow:none;padding:0;border:none}
+.native .idea-actions {display:grid;gap:8px}
+.native .app .idea-button,.native .idea-actions .btn {min-height:46px;color:var(--accent)}
+.native .chapter-ideas .idea-list label {min-height:44px}
+
+
+.native .budget-split {display:grid;grid-template-columns:1fr 1fr;gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.native .budget-split span {font-size:13px;overflow-wrap:anywhere}
+.native .budget-split b {display:block;font-size:clamp(15px,4vw,19px);margin-top:5px}
+.native .budget-group .pay-top {min-height:62px}
+.native .budget-group .pay-name {min-width:0}
+.native .budget-group .pay-actions .field input {max-width:100%}
+.native .payment-list {min-width:0}
+.native .task-options span {overflow-wrap:anywhere}
+.native[data-theme=orange],.native[data-theme=pink] {--rail:var(--accent-deep);--paper:var(--card)}
+
+
+.native .quick-nav[hidden] {display:none}
+.native .quick-nav {
+  inset:auto 10px 8px;padding:5px;border:1px solid #fff9;border-radius:36px;
+  box-shadow:0 6px 24px #32190622,inset 0 1px 1px #fffc;
+}
+.native .quick-nav button {font-size:clamp(10px,2.9vw,12px);border-radius:28px}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  .native .quick-nav,.native .app dialog.section-drawer {
+    background:color-mix(in srgb,var(--card) 86%, transparent);
+    -webkit-backdrop-filter:saturate(155%) blur(22px);
+    backdrop-filter:saturate(155%) blur(22px);
+  }
+  .native .app-header {
+    background:color-mix(in srgb,var(--bg) 88%,transparent);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  .native .quick-nav,.native .app dialog.section-drawer,.native .app-header {
+    background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}
+.native .app-profile {padding-block:8px;overflow-wrap:anywhere}
+.native .app-profile h2 {padding-right:36px}
+.native .app-profile>div {display:flex;align-items:center;gap:12px;color:var(--accent)}
+.native .app-profile details {border-top:1px solid var(--line);margin-top:12px}
+.native .app-profile summary {padding-block:16px;font-weight:600}
+.native .app-profile p {font-size:15px;line-height:1.55}
+.web-task-results {display:contents}
+.native .task-screen .task-heading {display:flex;align-items:center;gap:6px;margin:0 0 12px}
+.native .task-screen .task-heading h2 {flex:1;width:auto}
+.native .task-heading .task-tools {width:auto;flex:0 0 auto;margin:0;order:1}
+.native .task-heading>.primary {order:2}
+.native .task-heading .btn {padding:8px 11px;font-size:13px;min-height:44px}
+.native .task-screen .chapter-bar {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+  position:relative;isolation:isolate;background:var(--card);border:1px solid var(--line);padding:4px;
+  column-gap:6px;row-gap:0;
+  border-radius:20px;margin:0 0 18px;overflow:visible;
+}
+.native .task-screen .chapter-bar button {
+  display:flex;align-items:center;justify-content:space-between;gap:4px;
+  position:relative;background:transparent;color:var(--ink);border:none;min-height:46px;
+  font:550 clamp(12px,3.35vw,15px)/1.16 var(--font-ui);text-align:left;
+  white-space:normal;overflow-wrap:anywhere;letter-spacing:-.01em;
+  padding:6px 9px;border-radius:15px;transition:background .28s,color .28s,transform .2s;
+}
+.native .task-screen .chapter-bar small {
+  margin:0;font:500 11px var(--font-ui);opacity:.82;flex:none;font-variant-numeric:tabular-nums;
+}
+.native .task-screen .chapter-bar button[aria-pressed=true] {
+  color:var(--accent-deep);font-weight:750;
+}
+.native .task-screen .chapter-bar .new-section {background:transparent;color:var(--accent);justify-content:center}
+.native .task-results h3 {margin:0;font:550 21px var(--font-display,Georgia);overflow-wrap:anywhere}
+.native .task-results .task-progress {margin:0 0 12px}
+.native .task-results .task-row {gap:4px}
+.native .task-results .task-row .row-btn {border:none;background:none;color:var(--accent)}
+.native .task-results .task-status {border:none;border-radius:14px;padding-inline:9px}
+@keyframes reveal-tasks {from{opacity:0;transform:translateX(var(--from))}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:no-preference){
+  .native .task-results.forward {--from:22px}
+  .native .task-results.backward {--from:-22px}
+  .native .app .task-results {animation:reveal-tasks .38s cubic-bezier(.2,.8,.25,1)}
+  .native .task-screen .chapter-bar button:active {transform:scale(.965)}
+}
+
+
+.native .task-screen .chapter-bar button:nth-of-type(n+3)::before {
+  content:"";height:1px;position:absolute;inset:0 9px auto;background:var(--line);opacity:.65;
+}
+.native .section-marker {
+  position:absolute;left:0;top:0;background:var(--accent-soft);border-radius:14px;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent);
+  pointer-events:none;transition:transform 370ms cubic-bezier(.22,.85,.23,1),height .25s,width .25s;
+}
+.native .task-screen .chapter-bar button[aria-pressed=true] small {font-weight:700;color:var(--accent)}
+.native .task-screen .chapter-bar button small {font-size:12px}
+.native .task-screen .task-heading h2 {white-space:nowrap;font-size:clamp(23px,7vw,32px)}
+.native .task-screen .task-heading .btn {display:flex;align-items:center;gap:4px}
+@media(max-width:355px) {
+  .native .task-screen .task-heading .btn {padding:6px 8px;font-size:12px}
+  .native .task-screen .task-heading .btn svg {width:14px}
+}

@@ -73,6 +73,8 @@ export interface Vendor {
 }
 
 export interface Payment {
+  group?: string
+  transactions?: {date:string; amount:number}[]
   id: string
   name: string
   vendor?: string

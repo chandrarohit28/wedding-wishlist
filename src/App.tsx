@@ -1,3 +1,6 @@
+import Profile from './Profile'
+import MobileNav from './MobileNav'
+import { native, sendNative, reloadPlanner } from './native'
 import WorkspacePanel, { Credentials, joining } from './WorkspacePanel'
 import { useEffect, useRef, useState } from 'react'
 import { Smartphone, Cloud, CalendarHeart, Store, ArrowRight, Flower2, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
@@ -24,27 +27,53 @@ export type { Lang } from './i18n'
 export default function App() {
   const { userName, lang, t, dispatch, memberId, access, busy } = useStore()
   const [tab, setTab] = useState<Tab>(() => {
-    const target=new URLSearchParams(location.search).get('view')
+    const target=native?.view ?? new URLSearchParams(location.search).get('view')
     return target && Object.keys(icons).includes(target) ? target as Tab : 'dashboard'
   })
-  const [taskFocus, setTaskFocus] = useState<TaskFocus | null>(null)
+  const [taskFocus, setTaskFocus] = useState<TaskFocus | null>(native?.category ? {category:native.category,token:Date.now()} : null)
+  const [vendorId,setVendorId] = useState<string>()
   const header = useRef<HTMLElement>(null)
   const [editing, setEditing] = useState(false)
-  const [panel, setPanel] = useState<'plan' | 'team' | 'login'>('plan')
+  const [panel, setPanel] = useState<'plan' | 'team' | 'login' | 'profile'>('plan')
   const [showActivity, setShowActivity] = useState(() => {
-    try { return localStorage.getItem('wishlist-activity') === 'yes' } catch { return false }
+    try { return (localStorage.getItem('wishlist-activity') ?? (native?'yes':'no')) === 'yes' } catch { return false }
   })
   const de = lang === 'de'
   const team = 'Team'
   const testApp = demoEnabled && !demo && !memberId && <button className="btn demo-start" onClick={() => {
+    if (native) return sendNative({type:'restart',demo:true})
     location.hash = 'demo'
     location.reload()
-  }}>{de ? 'App testen' : 'Test the app'}</button>
+  }}>{native ? (de?'Beispielhochzeit ansehen':'Explore a sample wedding') : (de ? 'App testen' : 'Test the app')}{native && <ArrowRight size={16} aria-hidden />}</button>
   const visible = (id: Tab) => id === 'timeline' ? (access.tasks === 'edit' || access.tasks === 'read') : id === 'dashboard' || (id === 'activity'
     ? access.admin && showActivity : access[id] !== 'none')
   useEffect(()=>{
     if(!visible(tab)) setTab('dashboard')
   },[tab,access,showActivity])
+  useEffect(() => {
+    if (!native) return
+    const root = document.documentElement
+    function sync() {
+      const css = getComputedStyle(root)
+      sendNative({type:'chrome', lang, ready:!!userName && !joining,
+        accent:css.getPropertyValue('--accent').trim(), bg:css.getPropertyValue('--bg').trim(),
+        detail:tab !== 'dashboard', modal:!!document.querySelector('dialog[open]')})
+    }
+    const observer = new MutationObserver(sync)
+    observer.observe(root, {attributes:true,subtree:true,attributeFilter:['data-theme','open']})
+    function back() {
+      const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
+      if (dialog) {
+        if (dialog.dispatchEvent(new Event('cancel', {cancelable:true}))) dialog.close()
+      }
+      else navigate('dashboard')
+    }
+    sync()
+    window.addEventListener('planner-back',back)
+    window.addEventListener('focus',sync)
+    return () => { observer.disconnect(); window.removeEventListener('focus',sync); window.removeEventListener('planner-back',back) }
+  }, [lang,userName,access,showActivity,tab])
+
   function open(which: typeof panel) {
     setPanel(which)
     setEditing(true)
@@ -62,8 +91,10 @@ export default function App() {
   }, [])
   useEffect(() => { if (editing) dialog.current?.showModal() }, [editing])
 
-  function navigate(next: Tab) {
-    setTaskFocus(null)
+  function navigate(next: Tab, category?: TaskFocus["category"]) {
+    if (native) sendNative({type:'navigate',view:next})
+    setVendorId(undefined)
+    setTaskFocus(category ? {category,token:Date.now()} : null)
     setTab(next)
     window.scrollTo(0, 0)
   }
@@ -72,7 +103,7 @@ export default function App() {
     <header className="app-header" ref={header}>
       <h1 className="wordmark"><Flower2 aria-hidden /> WishList</h1>
       <div className="header-right">
-        {!joining && window.self===window.top && <button className="lang-switch phone-preview" disabled={busy}
+        {!native && !joining && window.self===window.top && <button className="lang-switch phone-preview" disabled={busy}
           onClick={()=>{
             if(demo && !confirm(de?'Die Vorschau startet mit neuen Testdaten. Fortfahren?':'Preview starts a fresh demo. Continue?')) return
             location.assign('?preview=mobile&view='+tab+(demo?'#demo':''))
@@ -83,7 +114,7 @@ export default function App() {
           {lang === 'de' ? 'EN' : 'DE'}
         </button>
         {busy && <span role="status" className="saving">…</span>}
-        {!joining && (userName
+        {!joining && (!native || native.online) && (userName
           ? <button className="lang-switch team" onClick={() => open('team')} title={memberId ? (de ? 'Geteilter Plan' : 'Shared workspace') : (de ? 'Lokaler Plan' : 'Local plan')}>
             {memberId && <Cloud size={15} aria-hidden />}{team}</button>
           : <button className="lang-switch" onClick={() => open('login')}>{de ? 'Anmelden' : 'Sign in'}</button>)}
@@ -98,11 +129,11 @@ export default function App() {
         <h2>{lang === 'de' ? 'Euer Tag, euer Plan.' : 'Your day, your way.'}</h2>
         <p>{lang === 'de' ? 'Von der ersten Gästeliste bis zum letzten Platz am Tisch.' : 'From your first guest list to the last seat at the table.'}</p>
       </section>
-      <div><PlanForm />
-      {testApp}</div>
+      <div>{native && testApp}<PlanForm />
+      {!native && testApp}</div>
     </main> : <>
-      {demo && <div className="demo-banner">{de ? 'Testplan' : 'Demo wedding'} <button className="btn sm" onClick={() => { history.replaceState(null, '', location.pathname); location.reload() }}>{de ? 'Test beenden' : 'Exit demo'}</button></div>}
-      <nav className="tabbar">
+      {demo && <div className="demo-banner">{de ? 'Testplan' : 'Demo wedding'} <button className="btn sm" onClick={() => { if (!native) history.replaceState(null, '', location.pathname); reloadPlanner() }}>{de ? 'Test beenden' : 'Exit demo'}</button></div>}
+      {!native && <nav className="tabbar">
         {(Object.keys(icons) as Tab[]).filter(visible).map(id => {
           const Icon = icons[id]
           return <button key={id} className={tab === id ? 'tab active' : 'tab'}
@@ -110,16 +141,14 @@ export default function App() {
             <Icon size={20} aria-hidden />{t(id)}
           </button>
         })}
-      </nav>
+      </nav>}
+      {native && <MobileNav profile={()=>open('profile')} icons={icons} current={tab} visible={visible} navigate={navigate}/>}
       <main className="content" key={tab}>
         {tab === 'dashboard' && <Dashboard navigate={navigate} edit={() => open('plan')}
-          onOpenCategory={category => {
-            navigate('tasks')
-            setTaskFocus({ category, token: Date.now() })
-          }} />}
+          onOpenCategory={category => navigate('tasks',category)} />}
         {tab === 'tasks' && visible('tasks') && (access.tasks === 'edit' ? <Tasks focus={taskFocus} /> : <LimitedTasks />)}
-        {tab === 'payments' && visible('payments') && <Payments />}
-        {tab === 'vendors' && visible('vendors') && <Vendors />}
+        {tab === 'payments' && visible('payments') && <Payments openVendor={id=>{navigate('vendors');setVendorId(id)}} />}
+        {tab === 'vendors' && visible('vendors') && <Vendors focusId={vendorId} />}
         {tab === 'guests' && visible('guests') && <Guests />}
         {tab === 'seating' && visible('seating') && <Seating />}
         {tab === 'timeline' && visible('timeline') && <WeddingDay />}
@@ -128,7 +157,7 @@ export default function App() {
     </>}
       {editing && <dialog ref={dialog} aria-label={t('settings')} onCancel={() => setEditing(false)}>
         <button className="dismiss" aria-label={t('cancel')} onClick={() => setEditing(false)}><X /></button>
-        {panel === 'login' ? <Credentials mode="login" /> : panel === 'team' || !access.admin
+        {panel === 'profile' ? <Profile settings={()=>setPanel(access.admin?'plan':'team')}/> : panel === 'login' ? <Credentials mode="login" /> : panel === 'team' || !access.admin
           ? <WorkspacePanel /> : <>
             <PlanForm close={() => setEditing(false)} />
             <label className="starter">
@@ -170,7 +199,7 @@ function PlanForm({ close }: { close?: () => void }) {
     close?.()
   }}>
     <h2>{close ? t('settings') : de ? 'Startet eure Planung' : 'Start planning'}</h2>
-    {!close && <p>{de ? 'Nur dein Name ist erforderlich. Der Plan bleibt in diesem Browser.' : 'Only your name is required. Your plan stays in this browser.'}</p>}
+    {!close && <p>{native ? (de ? 'Nur dein Name ist erforderlich. Der Plan bleibt auf diesem Gerät.' : 'Only your name is required. Your plan stays on this device.') : de ? 'Nur dein Name ist erforderlich. Der Plan bleibt in diesem Browser.' : 'Only your name is required. Your plan stays in this browser.'}</p>}
     <label className="field"><span>{t('setYourName')}</span>
       <input required readOnly={!!memberId} value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder={t('namePlaceholder')} />
     </label>

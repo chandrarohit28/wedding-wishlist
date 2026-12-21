@@ -1,3 +1,4 @@
+import { native } from '../native'
 import { useState, useEffect } from 'react'
 import { Pencil, Unlink, CalendarHeart, Check, Clock3 } from 'lucide-react'
 import { useStore } from '../store'
@@ -49,6 +50,7 @@ export default function WeddingDay() {
         {focus?(de?'Übersicht':'Exit focus'):(de?'Fokusmodus':'Focus mode')}
       </button>
     </div>
+    {native && edit && !focus && !adding && <Templates key={day} day={day}/>}
     <div className="day-switch">
       {(['eve','am-tag'] as const).map(key=><button key={key} aria-pressed={key===day}
         onClick={()=>{setDay(key);setAdding(false);setEditing('');setOnlyOpen(false)}}>
@@ -134,7 +136,7 @@ export default function WeddingDay() {
             </div>
           </div>
         })}
-        {edit && !focus && !adding && <Templates key={day} day={day}/>}
+        {!native && edit && !focus && !adding && <Templates key={day} day={day}/>}
       </section>
     </div>
   </div>

@@ -1,8 +1,9 @@
+import { native } from '../native'
 import BulkDelete from './BulkDelete'
 import Templates, { chapterSuggestions, taskSuggestions } from './Templates'
-import { BookOpen, ChevronRight, Plus } from 'lucide-react'
+import { Pencil, User, Calendar, Notebook, BookOpen, ChevronRight, Plus } from 'lucide-react'
 import { uid } from '../seating'
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react'
 import { useTaskSort } from './Sort'
 import './planning.css'
 import { useStore } from '../store'
@@ -30,15 +31,36 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const categories = useMemo(() => categoriesFor(data.tasks,data.sections), [data.tasks,data.sections])
   const [cat, setCat] = useState<CategoryId | 'all'>('all')
   const [filter, setFilter] = useState<Filter>('all')
+  const [toolsOpen, setToolsOpen] = useState(!native)
   const [query, setQuery] = useState('')
-  const [chooser, setChooser] = useState(data.tasks.length === 0)
+  const [chooser, setChooser] = useState(!native && data.tasks.length === 0)
   const [custom, setCustom] = useState('')
   const ideas=useRef<HTMLDialogElement>(null)
   const bar=useRef<HTMLDivElement>(null)
   const [starter, setStarter] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const de = lang === 'de'
+  const marker=useRef<HTMLSpanElement>(null)
+  useLayoutEffect(()=>{
+    const rail=bar.current
+    const active=rail?.querySelector<HTMLElement>('[aria-pressed=true]')
+    const indicator=marker.current
+    if(!native || !active || !indicator || !rail) return
+    const place=()=>{
+      indicator.style.width=active.offsetWidth+'px'
+      indicator.style.height=active.offsetHeight+'px'
+      indicator.style.transform='translate3d('+active.offsetLeft+'px,'+active.offsetTop+'px,0)'
+    }
+    place()
+    const observer=new ResizeObserver(place)
+    observer.observe(rail)
+    observer.observe(active)
+    return ()=>observer.disconnect()
+  },[cat,chooser,showForm,lang,categories])
+  const [direction,setDirection]=useState(1)
   function openChapter(id: CategoryId | 'all') {
+    const index=(key:string)=>categories.findIndex(c=>c.id===key)
+    setDirection(index(id)<index(cat)?-1:1)
     reset()
     setCat(id)
     setShowForm(false)
@@ -101,7 +123,8 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   }
 
   const sort = useTaskSort()
-  const rows = data.tasks.filter(matches).sort(sort.compare)
+  const rows = data.tasks.filter(matches).sort((a,b)=>
+    (native && sort.key==='due' ? Number(a.status==='done')-Number(b.status==='done') : 0) || sort.compare(a,b))
 
   const setTaskStatus = (task: Task, status: TaskStatus) => {
     if (task.status === status) return
@@ -125,7 +148,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const pct=chapterTasks.length ? Math.round(chapterTasks.reduce((s,x)=>s+STATUS_PROGRESS[x.status],0)*100/chapterTasks.length) : 0
   const chapter=categories.find(c=>c.id===cat)?.[lang] ?? cat.slice(7)
   const hasIdeas=cat!=='all' && taskSuggestions(cat,lang).length>0
-  const choosing=chooser || (!total && cat==='all')
+  const choosing=chooser || (!native && !total && cat==='all')
   useEffect(()=>{
     const rail=bar.current
     const button=rail?.querySelector<HTMLElement>('[aria-pressed=true]')
@@ -145,19 +168,38 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   }
   const showCatCol = cat === 'all'
 
+  const swipe=useRef<React.Touch | null>(null)
   return (
-    <div className="view">
+    <div className={native?"view task-screen":"view"} onTouchStart={e=>{
+      const point=e.touches[0]
+      swipe.current=native && !choosing && !showForm && !editingId && e.touches.length===1 &&
+        point.clientX>28 && !(e.target as Element).closest('input,button,select,dialog,textarea,.chapter-bar') ? point : null
+    }} onTouchEnd={e=>{
+      const start=swipe.current
+      swipe.current=null
+      if(!start) return
+      const dx=e.changedTouches[0].clientX-start.clientX
+      const dy=e.changedTouches[0].clientY-start.clientY
+      if(Math.abs(dx)<65 || Math.abs(dy)*1.8>Math.abs(dx)) return
+      const ids:('all'|CategoryId)[]=['all',...categories.map(c=>c.id)]
+      const next=ids[ids.indexOf(cat)+(dx<0?1:-1)]
+      if(next){
+        openChapter(next)
+        if(window.scrollY>100) window.scrollTo({top:Math.max(0,(bar.current?.getBoundingClientRect().bottom ?? 0)+window.scrollY-68),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+      }
+    }}>
       <div className="view-head task-heading">
-        <h2 className="view-title">{!choosing && cat!=='all' ? chapter : t('tasks')}</h2>
-        {!choosing && cat!=='all' && !showForm &&
-          <button className="btn primary" onClick={()=>{setEditingId(null);setShowForm(true)}}>+ {t('addTask')}</button>}
+        <h2 className="view-title">{!native && !choosing && cat!=='all' ? chapter : t('tasks')}</h2>
+        {!choosing && (native || cat!=='all') && !showForm &&
+          <button className="btn primary" onClick={()=>{setEditingId(null);setShowForm(true)}}>{native?<><Plus size={17}/>{de?'Aufgabe':'Task'}</>:'+ '+t('addTask')}</button>}
         <div className="task-tools">
-          {(!!total || cat!=='all') && <button className="btn" onClick={()=>{
+          {(native ? choosing : !!total || cat!=='all') && <button className="btn" onClick={()=>{
             setChooser(!chooser)
             setShowForm(false)
             setEditingId(null)
-          }}>{choosing ? (de?'Zurück':'Back') : (de?'Kapitel wählen':'Choose a chapter')}</button>}
-          {!choosing && cat!=='all' && !showForm && <>
+          }}>{choosing ? (de?'Zurück':'Back') : native ? (de?'Bereiche':'Sections') : (de?'Kapitel wählen':'Choose a chapter')}</button>}
+          {native && !showForm && <Templates key={cat} chapter={cat==='all'?'starter':cat} onAdded={()=>openChapter(cat)}/>}
+          {!native && !choosing && cat!=='all' && !showForm && <>
             {hasIdeas && <button className="btn" onClick={()=>ideas.current?.showModal()}>
               {de?'Ideen':'Ideas'}
             </button>}
@@ -165,12 +207,14 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </div>
       </div>
       {!choosing && !showForm && <div ref={bar} className="chapter-bar" role="group" aria-label={t('category')}>
-        {!!total && <button aria-pressed={cat==='all'} onClick={()=>openChapter('all')}>
+        {native && <span className="section-marker" ref={marker} aria-hidden/>}
+        {(native || !!total) && <button aria-pressed={cat==='all'} onClick={()=>openChapter('all')}>
           {de?'Alle Aufgaben':'All tasks'}<ChapterCount tasks={data.tasks}/>
         </button>}
         {categories.map(c=><button key={c.id} aria-pressed={cat===c.id} onClick={()=>openChapter(c.id)}>
-          {c[lang]}<ChapterCount tasks={data.tasks.filter(task=>task.category===c.id)} />
+          <span>{c[lang]}</span><ChapterCount tasks={data.tasks.filter(task=>task.category===c.id)} />
         </button>)}
+        {native && <button className="new-section" onClick={()=>setChooser(true)}><Plus size={15}/>{de?'Bereich':'Section'}</button>}
       </div>}
       {choosing ? <section className="chapters">
         <h3><BookOpen size={22} /> {de ? 'Wählt ein Kapitel' : 'Choose a chapter'}</h3>
@@ -191,6 +235,9 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
             .filter(name=>!categories.some(c=>c[lang].toLowerCase()===name.toLowerCase()))
             .map(name=><button key={name} type="button" onClick={()=>setCustom(name)}>+ {name}</button>)}
         </div>
+        {native && !!total && <button className="btn" onClick={()=>openChapter('all')}>
+          {de?'Alle Aufgaben':'All tasks'}
+        </button>}
         <div className="chapter-grid">
           {categories.map((c, i) => <button key={c.id} onClick={() => openChapter(c.id)}>
             <small aria-hidden>{String(i + 1).padStart(2, '0')}</small>
@@ -198,18 +245,18 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
             <ChevronRight size={16} />
           </button>)}
         </div>
-        <button className="btn" aria-expanded={starter} onClick={() => setStarter(!starter)}>
+        {!native && <button className="btn" aria-expanded={starter} onClick={() => setStarter(!starter)}>
           {de ? 'Checkliste (16)' : 'Starter checklist (16)'}
-        </button>
+        </button>}
         {starter && <Templates chapter="starter" onAdded={() => openChapter('all')} />}
       </section> : <>
-      {cat!=='all' && hasIdeas && <dialog ref={ideas} className="chapter-ideas" aria-label={chapter}>
+      {!native && cat!=='all' && hasIdeas && <dialog ref={ideas} className="chapter-ideas" aria-label={chapter}>
         <div className="view-head"><h3>{chapter}</h3>
           <button className="btn sm" onClick={()=>ideas.current?.close()}>{de?'Schließen':'Close'}</button>
         </div>
         <Templates key={cat} chapter={cat} onAdded={()=>{ideas.current?.close();openChapter(cat)}} />
       </dialog>}
-      {showForm && cat !== 'all' && <TaskForm key={cat} defaultCategory={cat} fixed onDone={saved => {
+      {showForm && (native || cat !== 'all') && <TaskForm key={cat} defaultCategory={cat==='all'?undefined:cat} fixed={cat!=='all'} onDone={saved => {
         openChapter(saved?.category ?? cat)
         if (saved) setToast('✓ ' + saved.title)
       }} />}
@@ -217,10 +264,18 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         {Array.from(names).map(name => name && <option key={name} value={name} />)}
       </datalist>
 
+      <div key={cat} className={native ? 'task-results '+(direction===1?'forward':'backward') : 'web-task-results'}>
+      {native && !showForm && <h3 aria-live="polite">{cat==='all'?(de?'Alle Aufgaben':'All tasks'):chapter}</h3>}
       {!showForm && !chapterTasks.length && <p className="empty">
         {de?'Hier ist noch nichts geplant. Füge deine erste Aufgabe hinzu.':'This chapter is empty. Add your first task to get started.'}
       </p>}
       {!showForm && !!chapterTasks.length && <>
+      {native && <button className="task-options" aria-expanded={toolsOpen}
+        onClick={() => setToolsOpen(!toolsOpen)}>
+        <span>{filter!=='all' && filters[filter]+' · '}{de?'Suche und Filter':'Search & filters'}{query && ' · '+query}</span>
+        <ChevronRight size={18} aria-hidden />
+      </button>}
+      {toolsOpen && <>
       <div className="task-tools task-search">
         <input
           className="search"
@@ -238,6 +293,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
       {sort.toolbar(!editingId && <BulkDelete title={t('tasks')}
         rows={rows.map(x=>({id:x.id,name:x.title,detail:[x.assignee,x.dueDate].filter(Boolean).join(' · ')}))}
         remove={ids=>dispatch({type:'bulkDelete',section:'tasks',ids})}/>)}
+      </>}
       <div className="task-progress">
         <div className="task-progress-head">
           <span>
@@ -257,7 +313,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           </div>
         </div>
       ) : (
-        <div className="card task-table-card">
+        <div key={cat} className="card task-table-card">
           <div className="task-table-wrap">
             <table className="task-table">
               <thead>
@@ -280,7 +336,6 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
                       key={task.id}
                       task={task}
                       od={od}
-                      catIcon={cat?.icon}
                       catName={cat ? (lang === 'de' ? cat.de : cat.en) : task.category}
                       showCatCol={showCatCol}
                       cols={showCatCol ? 5 : 4}
@@ -298,6 +353,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
       )}
 
       </>}
+      </div>
       </>}
       {toast && <div className="toast" role="status">{toast}</div>}
 
@@ -317,7 +373,6 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
 function RowPair({
   task,
   od,
-  catIcon,
   catName,
   showCatCol,
   cols,
@@ -328,7 +383,6 @@ function RowPair({
 }: {
   task: Task
   od: boolean
-  catIcon?: string
   catName?: string
   showCatCol: boolean
   cols: number
@@ -352,7 +406,7 @@ function RowPair({
         {showCatCol && (
           <td className="cell-cat">
             <span className="cat-chip">
-              {catIcon} {catName}
+              {catName}
             </span>
           </td>
         )}
@@ -367,9 +421,10 @@ function RowPair({
           </div>
           <div className="t-meta">
             {task.time && <span>{task.time}</span>}
-            {task.assignee && <span className="assignee">👤 {task.assignee}</span>}
-            {task.notes && <span className="notes-preview" title={task.notes}>📝 {task.notes}</span>}
-            {task.updatedAt ? (
+            {task.assignee && <span className="assignee"><User size={14} aria-hidden /> {task.assignee}</span>}
+            {native && showCatCol && <span>{catName}</span>}
+            {task.notes && (!native || editing) && <span className="notes-preview" title={task.notes}><Notebook size={14} aria-hidden /> {task.notes}</span>}
+            {task.updatedAt && (!native || editing) ? (
               <span className="updated">
                 {t('lastChanged')} {lastUser} · {timeAgo(task.updatedAt, lang)}
               </span>
@@ -378,7 +433,7 @@ function RowPair({
         </td>
         <td className="cell-due">
           {task.dueDate ? (
-            <span className={`due ${od ? 'overdue' : ''}`}>📅 {fmtDate(task.dueDate, lang)}</span>
+            <span className={`due ${od ? 'overdue' : ''}`}><Calendar size={14} aria-hidden /> {fmtDate(task.dueDate, lang)}</span>
           ) : (
             <span className="no-due">–</span>
           )}
@@ -390,7 +445,7 @@ function RowPair({
             aria-label={t('edit') + ' · ' + task.title}
             onClick={editing ? onCloseEdit : onOpenEdit}
           >
-            ✏️
+            <Pencil size={16} aria-hidden />
           </button>
         </td>
       </tr>
@@ -458,7 +513,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
   return (
     <form className="task-editor" onSubmit={e => { e.preventDefault(); save() }}>
       <div className="te-title">
-        ✏️ {t('editTask')}
+        <Pencil size={16} aria-hidden /> {t('editTask')}
       </div>
       <label className="field">
         <span>{t('title')}</span>
@@ -607,7 +662,7 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
 }
 
 function ChapterCount({tasks}:{tasks:Task[]}) {
-  if(!tasks.length) return null
+  if(!tasks.length) return native ? <small aria-hidden>0</small> : null
   return <small aria-hidden>{tasks.filter(t=>t.status==='done').length}/{tasks.length}</small>
 }
 

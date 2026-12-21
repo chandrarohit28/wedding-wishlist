@@ -1,3 +1,4 @@
+import { native, reloadPlanner, sendNative } from './native'
 import { buildSeedData } from './seed'
 import { useRef, useState } from 'react'
 import { useStore } from './store'
@@ -25,7 +26,7 @@ export function BackupControls() {
         : 'Gesamten Plan auf diesem Gerät ersetzen und neu laden? Ungespeicherte Änderungen gehen verloren.'
       if (!window.confirm([plan.settings.coupleNames, summary, warning].filter(Boolean).join('\n'))) return
       const issue = restore(plan)
-      if (!issue) window.location.reload()
+      if (!issue) reloadPlanner()
       else if (issue === 'conflict') setError(en ? 'Plan changed elsewhere. Reload first.' : 'Plan wurde geändert. Zuerst neu laden.')
       else setError(en ? 'Restore failed. Check available browser storage.' : 'Wiederherstellung fehlgeschlagen. Browserspeicher prüfen.')
     } catch {
@@ -34,7 +35,7 @@ export function BackupControls() {
   }
 
   return <section className="backup-controls">
-    <p>{en
+    <p>{native ? (en ? 'Saved on this device. Backups include private guest, vendor and payment details.' : 'Auf diesem Gerät gespeichert. Sicherungen enthalten private Gäste-, Anbieter- und Zahlungsdaten.') : en
       ? 'Saved in this browser only. Keep backups private. They include guest, vendor and payment details.'
       : 'Nur in diesem Browser gespeichert. Sicherungen enthalten Gäste-, Anbieter- und Zahlungsdaten. Bitte vertraulich aufbewahren.'}</p>
     <button className="btn sm" type="button" onClick={() => downloadPlan(JSON.stringify(data))}>
@@ -44,13 +45,24 @@ export function BackupControls() {
       {en ? 'Restore backup' : 'Wiederherstellen'}
     </button>
     <button className="btn sm danger" type="button" onClick={() => {
+      if (native) {
+        const proceed = en ? 'Save a backup before clearing this plan?' : 'Vor dem Leeren eine Sicherung speichern?'
+        if (!window.confirm(proceed)) return
+        window.addEventListener('backup-returned', () => {
+          if (!window.confirm(en ? 'Did you save your backup? Clear this plan now?' : 'Sicherung gespeichert? Plan jetzt leeren?')) return
+          if (!restore(buildSeedData())) reloadPlanner()
+          else setError(en ? 'Could not reset.' : 'Zurücksetzen fehlgeschlagen.')
+        }, {once:true})
+        sendNative({type:'share',format:'json',text:JSON.stringify(data),reset:true})
+        return
+      }
       const warning = en
         ? 'Replace the saved plan with an empty plan? A backup will download first. Only your profile and preferences will remain.'
         : 'Gespeicherten Plan leeren? Zuerst wird eine Sicherung heruntergeladen. Nur Profil und Einstellungen zur Anzeige bleiben erhalten.'
       if (!window.confirm(warning)) return
       downloadPlan(JSON.stringify(data))
       const issue = restore(buildSeedData())
-      if (!issue) window.location.reload()
+      if (!issue) reloadPlanner()
       else setError(en ? 'Could not reset. Check storage and reload.' : 'Zurücksetzen fehlgeschlagen. Speicher prüfen und neu laden.')
     }}>{en ? 'Start fresh' : 'Neu anfangen'}</button>
     <input ref={input} type="file" hidden style={{ display: 'none' }} accept=".json,application/json"

@@ -10,9 +10,11 @@ import './layout.css'
 import './themes.css'
 import './studio.css'
 import './lists.css'
+import './native.css'
+import { native } from './native'
 
 // Register service worker for PWA install + offline cache
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if (!native && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {})
   })

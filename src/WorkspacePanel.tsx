@@ -1,3 +1,4 @@
+import { native, reloadPlanner } from './native'
 import { useState } from 'react'
 import { Copy, UserPlus } from 'lucide-react'
 import { useStore } from './store'
@@ -24,8 +25,10 @@ function message(e: unknown, de: boolean) {
 export function Credentials({ mode }: { mode: 'create' | 'join' | 'login' }) {
   const { data, userName, lang } = useStore()
   const [error, setError] = useState('')
+  const [useInvite, setUseInvite] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const de = lang === 'de'
+  if (useInvite) mode = 'join'
   const title = mode === 'login' ? (de ? 'Anmelden' : 'Sign in') : mode === 'join'
     ? (de ? 'Einladung annehmen' : 'Join wedding') : (de ? 'Plan teilen' : 'Create shared workspace')
   return <form className="credentials" onSubmit={async e => {
@@ -34,15 +37,29 @@ export function Credentials({ mode }: { mode: 'create' | 'join' | 'login' }) {
     setWaiting(true)
     setError('')
     try {
+      let token = invite
+      if (useInvite) {
+        const link = new URL(String(form.get('invite')))
+        if (link.origin !== new URL(document.baseURI).origin || !link.hash.startsWith('#join=')) {
+          setError(de ? 'Einladungslink prüfen.' : 'Check the invitation link.')
+          setWaiting(false)
+          return
+        }
+        token = link.hash.slice(6)
+      }
       await request(mode, {
         login: form.get('login'), password: form.get('password'),
-        ...(mode === 'create' ? { data, name: userName } : mode === 'join' ? { token: invite } : {}),
+        ...(mode === 'create' ? { data, name: userName } : mode === 'join' ? { token } : {}),
       })
-      history.replaceState(null, '', '/')
-      location.reload()
+      if (!native) history.replaceState(null, '', '/')
+      reloadPlanner()
     } catch (e) { setError(message(e, de)); setWaiting(false) }
   }}>
     <h2>{title}</h2>
+    {native && (mode === 'login' || useInvite) && <button type="button" className="btn" onClick={()=>setUseInvite(!useInvite)}>
+      {useInvite ? (de?'Anmelden':'Sign in') : (de?'Mit Einladung beitreten':'Join with an invitation')}
+    </button>}
+    {useInvite && <label className="field">{de?'Einladungslink':'Invitation link'}<input type="url" name="invite" required /></label>}
     {mode === 'create' && <p>{de
       ? 'Du wirst Admin. Der aktuelle Plan inklusive Gästedaten und Verlauf wird auf diesen Server kopiert. Die lokale Kopie bleibt separat in diesem Browser.'
       : 'You’ll be the admin. This uploads your plan, including guests and history, to this server. Your local copy remains separate in this browser.'}</p>}
@@ -58,7 +75,7 @@ export function Credentials({ mode }: { mode: 'create' | 'join' | 'login' }) {
     </label>
     {error && <p role="alert">{error}</p>}
     <button className="btn primary" disabled={waiting}>{waiting ? '…' : title}</button>
-    {mode === 'join' && <a className="btn" href="/">{de ? 'Abbrechen' : 'Cancel'}</a>}
+    {mode === 'join' && !native && <a className="btn" href="/">{de ? 'Abbrechen' : 'Cancel'}</a>}
   </form>
 }
 
@@ -106,7 +123,7 @@ export default function WorkspacePanel() {
     setWorking(true)
     try {
       const token = await manage(route, args)
-      setLink(token ? location.origin + '/#join=' + token : '')
+      setLink(token ? new URL(document.baseURI).origin + '/#join=' + token : '')
       setCopied(false)
       setEditing('')
     } catch (e) { setError(message(e,de)) }
@@ -170,7 +187,7 @@ export default function WorkspacePanel() {
         {de ? 'Sicherung herunterladen' : 'Download backup'}
       </button>}
       <button className="btn sm" disabled={disabled} onClick={async () => {
-        try { await request('logout', {}); location.reload() }
+        try { await request('logout', {}); reloadPlanner() }
         catch (e) { setError(message(e,de)) }
       }}>{de ? 'Abmelden' : 'Sign out'}</button>
     </div>}

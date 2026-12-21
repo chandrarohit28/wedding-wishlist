@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Payment, Task } from './types'
-import { parseMoney, paymentTotals, paymentStatusOf, recordAdvance, taskOrder } from './planning'
+import { withTransaction, parseMoney, paymentTotals, paymentStatusOf, recordAdvance, taskOrder } from './planning'
 
 const bill: Payment = { id: 'a', name: 'Flowers', amount: 0.3, paidAmount: 0.1, status: 'open', updatedBy: 'A', updatedAt: 0, currency: '€' }
 
@@ -36,4 +36,14 @@ test('open tasks with deadlines come first, ties prioritize important tasks', ()
   const important = { ...dated, important: true }
   const done: Task = { ...dated, status: 'done' }
   expect([task, done, dated, important].sort(taskOrder)).toEqual([important, dated, task, done])
+})
+
+test('dated advances, settling and undo preserve earlier deposits without rounding drift',()=>{
+  const partial=withTransaction(bill,recordAdvance(bill,'0.07')!,'2026-01-10')
+  const settled=withTransaction(partial,{...partial,status:'paid'},'2026-02-01')
+  const reopened=withTransaction(settled,{...settled,status:'partial'},'2026-02-02')
+  expect(reopened.transactions).toEqual([
+    {date:'2026-01-10',amount:0.07},{date:'2026-02-01',amount:0.13},{date:'2026-02-02',amount:-0.13}
+  ])
+  expect(paymentTotals([reopened]).remaining).toBe(0.13)
 })

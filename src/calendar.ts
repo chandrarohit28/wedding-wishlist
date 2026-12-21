@@ -1,3 +1,4 @@
+import { native, sendNative } from './native'
 import { paymentStatusOf } from './planning'
 import type { AppData, CategoryId } from './types'
 import type { Lang } from './i18n'
@@ -54,6 +55,7 @@ export function calendar(data: AppData, lang: Lang) {
 }
 
 export function downloadCalendar(data: AppData, lang: Lang) {
+  if (native) return sendNative({type:'share',format:'ics',text:calendar(data,lang)})
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([calendar(data, lang)], { type: 'text/calendar;charset=utf-8' }))
   a.download = 'wishlist.ics'

@@ -1,3 +1,5 @@
+import Ideas from './Ideas'
+import { native } from '../native'
 import BulkDelete from './BulkDelete'
 import { useState } from 'react'
 import { ChevronDown, Mail, Phone, FileText } from 'lucide-react'
@@ -21,7 +23,9 @@ export function VendorLinks({vendor:v}:{vendor:Vendor}) {
   </div>
 }
 
-export default function Vendors(){
+export default function Vendors({focusId}:{focusId?:string}){
+  const [service,setService]=useState('')
+  const [focus,setFocus]=useState(focusId)
   const {data,access,lang,t,dispatch}=useStore()
   const de=lang==='de'
   const editable=access.vendors==='edit'
@@ -34,7 +38,7 @@ export default function Vendors(){
     date:[de?'Wiedervorlage':'Follow-up',v=>v.followUp],
     service:[de?'Leistung':'Service',v=>v.service],
   },'name')
-  const rows=vendors.filter(v=>(!stage || v.stage===stage) &&
+  const rows=vendors.filter(v=>(!focus || focus===v.id) && (!stage || v.stage===stage) &&
     [v.name,v.service,v.contact,v.email,v.phone].join(' ').toLowerCase().includes(query.trim().toLowerCase())).sort(sort.compare)
   const booked=vendors.filter(v=>v.stage==='booked').length
   const late=(v:Vendor)=>v.stage!=='cancelled' && isOverdue(v.followUp)
@@ -42,18 +46,23 @@ export default function Vendors(){
   return <div className="view vendors">
     <div className="view-head">
       <h2 className="view-title">{t('vendors')}</h2>
-      {editable && !editing && <button className="btn primary" onClick={()=>setEditing('new')}>
+      {editable && !editing && <button className="btn primary" onClick={()=>{setService('');setEditing('new')}}>
         + {de?'Anbieter hinzufügen':'Add vendor'}
       </button>}
+      {native && editable && !editing && <Ideas title={t('vendors')}>{close=><div className="idea-actions">
+        {(de?['Location','Fotografie','Catering','Musik','Blumen','Transport','Styling']:['Venue','Photography','Catering','Music','Flowers','Transport','Styling']).map(s=>
+          <button key={s} className="btn" onClick={()=>{close();setService(s);setEditing('new')}}>+ {s}</button>)}
+      </div>}</Ideas>}
     </div>
-    {editable && editing && <VendorForm key={editing==='new'?'new':editing.id} original={editing==='new'?undefined:editing} close={saved=>{
+    {focus && <button className="btn" onClick={()=>setFocus(undefined)}>{de?'Alle Anbieter':'All vendors'}</button>}
+    {editable && editing && <VendorForm serviceIdea={service} key={editing==='new'?'new':editing.id} original={editing==='new'?undefined:editing} close={saved=>{
       setEditing(null)
-      if(saved){setQuery('');setStage('')}
+      if(saved){setFocus(undefined);setQuery('');setStage('')}
     }}/>}
-    {!!vendors.length && <>
+    {!focus && !!vendors.length && <>
       <p className="view-sub">{booked} / {vendors.length} {de?'gebucht':'booked'} · {vendors.filter(late).length} {de?'überfällige Rückfragen':'overdue follow-ups'}</p>
       <div className="task-tools task-search">
-        <input type="search" className="search" aria-label={t('search')} placeholder={de?'Name, Kontakt oder Leistung':'Search by name, contact or service'}
+        <input type="search" className="search" aria-label={t('search')} placeholder={de?'Anbieter suchen':'Find a vendor'}
           value={query} onChange={e=>setQuery(e.target.value)}/>
         <select className="task-status-sort" aria-label={t('status')} value={stage} onChange={e=>setStage(e.target.value)}>
           <option value="">{t('all')}</option>
@@ -71,7 +80,7 @@ export default function Vendors(){
       {rows.map(v=>{
         const payments=data.payments.filter(p=>p.vendorId===v.id)
         const totals=paymentTotals(payments)
-        return <details className="vendor-card" key={v.id}>
+        return <details open={focus===v.id} className="vendor-card" key={v.id}>
           <summary>
             <span><small>{v.service}</small><strong>{v.name}</strong></span>
             <span className={'reply '+(v.stage==='booked'?'confirmed':'')}>{stages[lang][v.stage]}</span>
@@ -107,7 +116,7 @@ export default function Vendors(){
   </div>
 }
 
-function VendorForm({original,close}:{original?:Vendor;close:(saved:boolean)=>void}){
+function VendorForm({original,close,serviceIdea}:{serviceIdea:string;original?:Vendor;close:(saved:boolean)=>void}){
   const {data,lang,t,userName,dispatch}=useStore()
   const de=lang==='de'
   const [name,setName]=useState(original?.name ?? '')
@@ -133,7 +142,7 @@ function VendorForm({original,close}:{original?:Vendor;close:(saved:boolean)=>vo
         <input required autoFocus value={name} onChange={e=>setName(e.target.value)}/>
       </label>
       <label className="field"><span>{de?'Leistung':'Service'}</span>
-        <input required name="service" list="services" defaultValue={original?.service}/>
+        <input required name="service" list="services" defaultValue={original?.service ?? serviceIdea}/>
         <datalist id="services">{(de?['Location','Fotografie','Catering','Musik','Blumen','Transport','Styling']:['Venue','Photography','Catering','Music','Flowers','Transport','Styling']).map(s=><option key={s}>{s}</option>)}</datalist>
       </label>
     </div>

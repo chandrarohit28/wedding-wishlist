@@ -1,3 +1,4 @@
+import { native, reloadPlanner } from './native'
 import { partySizes, reconcileSeats } from './seating'
 import { buildSeedData } from './seed'
 import { demo, demoPlan } from './demo'
@@ -277,7 +278,7 @@ export interface Store {
 const StoreContext = createContext<Store | null>(null)
 
 function LocalStore({ children }: { children: ReactNode }) {
-  const [initial] = useState(() => demo ? { data: demoPlan(loadInitial(buildSeedData()).lang), raw: null, issue: null } : loadPlan())
+  const [initial] = useState(() => demo ? { data: native?.data ?? demoPlan(loadInitial(buildSeedData()).lang), raw: null, issue: null } : loadPlan())
   const [state, dispatch] = useReducer(reducer, initial.data, loadInitial)
   const [issue, setIssue] = useState(initial.issue)
   const previous = useRef(initial.raw)
@@ -298,7 +299,9 @@ function LocalStore({ children }: { children: ReactNode }) {
     if (demo || initial.issue === 'corrupt' || initial.data === state.data) return
     const raw = JSON.stringify(state.data)
     const failure = savePlan(previous.current, raw)
-    if (!failure) previous.current = raw
+    if (!failure) {
+      previous.current = raw
+    }
     setIssue(failure)
   }, [initial, state.data])
 
@@ -314,7 +317,7 @@ function LocalStore({ children }: { children: ReactNode }) {
   }, [state.lang, state.userName])
 
   const t = useMemo(
-    () => (k: keyof T) => STRINGS[state.lang][k] ?? STRINGS.de[k],
+    () => (k: keyof T) => native && k==='payments' ? 'Budget' : STRINGS[state.lang][k] ?? STRINGS.de[k],
     [state.lang],
   )
 
@@ -370,7 +373,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [unreachable, setUnreachable] = useState(false)
   useEffect(() => {
     let live = true
-    if (demo || location.hash.startsWith('#join=')) {
+    if ((native && !native.online) || demo || location.hash.startsWith('#join=')) {
       setSession(null)
       return
     }
@@ -391,7 +394,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
   if (unreachable) return <div role="alert" className="sync-alert">
     Shared workspace unavailable · Geteilter Plan nicht erreichbar
-    <button className="btn" onClick={() => location.reload()}>Retry · Neu laden</button>
+    <button className="btn" onClick={() => reloadPlanner()}>Retry · Neu laden</button>
   </div>
   if (session === undefined) return <p className="connecting">WishList …</p>
   return session
@@ -499,9 +502,9 @@ function SharedStore({ initial, children }: { initial: Snapshot; children: React
 
   if (expired) return <div className="sync-alert" role="alert">
     {en ? 'Session ended or access removed.' : 'Sitzung beendet oder Zugriff entzogen.'}
-    <button className="btn" onClick={() => location.reload()}>{en ? 'Reload' : 'Neu laden'}</button>
+    <button className="btn" onClick={() => reloadPlanner()}>{en ? 'Reload' : 'Neu laden'}</button>
   </div>
-  const t: Store['t'] = k => STRINGS[lang][k] ?? STRINGS.de[k]
+  const t: Store['t'] = k => native && k === 'payments' ? 'Budget' : STRINGS[lang][k] ?? STRINGS.de[k]
   const store: Store = {
     ...snapshot, lang, t, t2: (k, fallback) => t(k) || fallback, busy, manage,
     memberId: snapshot.member.id, userName: snapshot.member.name, access: snapshot.member.access,
@@ -514,7 +517,7 @@ function SharedStore({ initial, children }: { initial: Snapshot; children: React
   }
   return <StoreContext.Provider value={store}>
     {issue && <div role="alert" className="sync-alert">{warnings[issue]}{' '}
-      <button className="btn sm" onClick={() => location.reload()}>{en ? 'Reload' : 'Neu laden'}</button>
+      <button className="btn sm" onClick={() => reloadPlanner()}>{en ? 'Reload' : 'Neu laden'}</button>
     </div>}
     <div key={JSON.stringify(store.access)}>{children}</div>
   </StoreContext.Provider>

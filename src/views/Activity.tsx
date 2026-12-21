@@ -18,7 +18,7 @@ export default function Activity() {
     <div className="view">
       <h2 className="view-title">{t('activity')}</h2>
       <p className="view-sub">
-        {items.length} {lang === 'de' ? 'Einträge' : 'entries'} · {lang === 'de' ? 'Wer zuletzt geändert hat, wird hier angezeigt' : 'shows who changed what'}
+        {items.length} {lang === 'de' ? (items.length === 1 ? 'Eintrag' : 'Einträge') : (items.length === 1 ? 'entry' : 'entries')} · {lang === 'de' ? 'Wer zuletzt geändert hat, wird hier angezeigt' : 'shows who changed what'}
       </p>
       {sort.control}
       <div className="card timeline">
