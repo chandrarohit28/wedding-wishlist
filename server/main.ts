@@ -234,8 +234,11 @@ createServer(async (req,res) => {
       res.end(JSON.stringify(await api(req,res,url)))
       return
     }
+    // Only the planner shell can be embedded by its own mobile preview.
+    const shell=url.pathname==='/' || url.pathname==='/index.html'
+    if(shell) res.setHeader('X-Frame-Options','SAMEORIGIN')
     if (vite) return vite.middlewares(req,res)
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors " + (shell ? "'self'" : "'none'"))
     const path = url.pathname === '/' ? '/index.html' : url.pathname
     check(/^\/(index\.html|sw\.js|manifest\.webmanifest|estate\.svg|(?:icons|assets)\/[\w.-]+)$/.test(path) && mime[extname(path)],404)
     res.setHeader('Content-Type',mime[extname(path)])

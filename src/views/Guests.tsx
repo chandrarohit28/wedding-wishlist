@@ -1,3 +1,4 @@
+import BulkDelete from './BulkDelete'
 import { useState, type ReactNode } from 'react'
 import { familyGroups, familyKey, householdName } from '../families'
 import { useSort } from './Sort'
@@ -96,7 +97,10 @@ export default function Guests() {
         ))}
       </div>
 
-      {!!data.guests.length && sort.control}
+      {!!data.guests.length && sort.toolbar(editable && !editing && <BulkDelete title={t('guests')}
+        rows={filtered.map(g=>({id:g.id,name:g.name+(g.plusOne?' +'+g.plusOne:''),detail:t(g.status),group:g.family?householdName(g.family,de):undefined}))}
+        note={de?'Begleitpersonen und Sitzplätze werden mit entfernt.':'Includes companions and clears seat assignments.'}
+        remove={ids=>dispatch({type:'bulkDelete',section:'guests',ids})}/>)}
       <div>
         {filtered.length === 0 && <div className="empty">
           {data.guests.length ? (lang === 'de' ? 'Keine passenden Gäste' : 'No matching guests') : t('noItems')}

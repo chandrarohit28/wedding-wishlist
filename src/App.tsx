@@ -1,6 +1,6 @@
 import WorkspacePanel, { Credentials, joining } from './WorkspacePanel'
 import { useEffect, useRef, useState } from 'react'
-import { Cloud, CalendarHeart, Store, ArrowRight, Flower2, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
+import { Smartphone, Cloud, CalendarHeart, Store, ArrowRight, Flower2, CheckSquare, History, LayoutDashboard, Settings, Users, Wallet, Armchair, X } from 'lucide-react'
 import { useStore } from './store'
 import Dashboard from './views/Dashboard'
 import Tasks, { type TaskFocus } from './views/Tasks'
@@ -23,7 +23,10 @@ export type { Lang } from './i18n'
 
 export default function App() {
   const { userName, lang, t, dispatch, memberId, access, busy } = useStore()
-  const [tab, setTab] = useState<Tab>('dashboard')
+  const [tab, setTab] = useState<Tab>(() => {
+    const target=new URLSearchParams(location.search).get('view')
+    return target && Object.keys(icons).includes(target) ? target as Tab : 'dashboard'
+  })
   const [taskFocus, setTaskFocus] = useState<TaskFocus | null>(null)
   const header = useRef<HTMLElement>(null)
   const [editing, setEditing] = useState(false)
@@ -39,6 +42,9 @@ export default function App() {
   }}>{de ? 'App testen' : 'Test the app'}</button>
   const visible = (id: Tab) => id === 'timeline' ? (access.tasks === 'edit' || access.tasks === 'read') : id === 'dashboard' || (id === 'activity'
     ? access.admin && showActivity : access[id] !== 'none')
+  useEffect(()=>{
+    if(!visible(tab)) setTab('dashboard')
+  },[tab,access,showActivity])
   function open(which: typeof panel) {
     setPanel(which)
     setEditing(true)
@@ -66,6 +72,11 @@ export default function App() {
     <header className="app-header" ref={header}>
       <h1 className="wordmark"><Flower2 aria-hidden /> WishList</h1>
       <div className="header-right">
+        {!joining && window.self===window.top && <button className="lang-switch phone-preview" disabled={busy}
+          onClick={()=>{
+            if(demo && !confirm(de?'Die Vorschau startet mit neuen Testdaten. Fortfahren?':'Preview starts a fresh demo. Continue?')) return
+            location.assign('?preview=mobile&view='+tab+(demo?'#demo':''))
+          }}><Smartphone size={16}/> {de?'Handyansicht':'Mobile preview'}</button>}
         <ThemePicker />
         <button className="lang-switch" aria-label={lang === 'de' ? 'English' : 'Deutsch'}
           onClick={() => dispatch({ type: 'setLang', lang: lang === 'de' ? 'en' : 'de' })}>

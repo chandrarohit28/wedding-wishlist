@@ -1,3 +1,4 @@
+import BulkDelete from './BulkDelete'
 import { useState } from 'react'
 import { ChevronDown, Mail, Phone, FileText } from 'lucide-react'
 import { useStore } from '../store'
@@ -59,13 +60,16 @@ export default function Vendors(){
           {VENDOR_STAGES.map(s=><option key={s} value={s}>{stages[lang][s]}</option>)}
         </select>
       </div>
-      {sort.control}
+      {sort.toolbar(editable && !editing && <BulkDelete title={t('vendors')}
+        rows={rows.map(v=>({id:v.id,name:v.name,detail:v.service}))}
+        note={de?'Zahlungen bleiben erhalten.':'Payments will be kept.'}
+        remove={ids=>dispatch({type:'bulkDelete',section:'vendors',ids})}/>)}
     </>}
     {!rows.length && !editing && <p className="card empty">{vendors.length || !editable ? t('noItems') :
       de?'Erfasst eure Kontakte, Verträge und Ankunftszeiten.':'Add your venue, caterer or photographer to track contacts, contracts and arrivals.'}</p>}
     <div className="vendor-grid">
       {rows.map(v=>{
-        const payments=data.payments.filter(p=>p.vendorId ? p.vendorId===v.id : p.vendor?.trim().toLowerCase()===v.name.toLowerCase())
+        const payments=data.payments.filter(p=>p.vendorId===v.id)
         const totals=paymentTotals(payments)
         return <details className="vendor-card" key={v.id}>
           <summary>

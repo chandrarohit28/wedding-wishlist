@@ -38,6 +38,7 @@ type State = {
 }
 
 export type Action =
+  | { type:'bulkDelete'; section:'guests'|'tasks'|'vendors'|'payments'; ids:Set<string> }
   | { type: 'setSections'; sections: Category[]; tasks: Task[]; user: string }
   | { type: 'setTaskStatus'; id: string; status: TaskStatus; user: string }
   | { type: 'addTask'; task: Task; user: string }
@@ -75,6 +76,18 @@ export function reducer(state: State, action: Action): State {
     if (!Number.isInteger(companions) || companions < 0 || companions > 59) return state
   }
   switch (action.type) {
+    case 'bulkDelete': {
+      const {section,ids}=action
+      const rows=state.data[section] ?? []
+      const remaining=rows.filter(row=>!ids.has(row.id))
+      const count=rows.length-remaining.length
+      if(!count) return state
+      const data={...state.data,[section]:remaining}
+      if(section==='guests') data.seatingTables=withoutGuests(state.data,ids,user)
+      const kind={tasks:'task',payments:'payment',vendors:'system',guests:'guest'} as const
+      const message=STRINGS[state.lang][section]+' · '+count+(en?' deleted':' gelöscht')
+      return {...state,data:log(data,user,message,kind[section])}
+    }
     case 'setSections': {
       const data = { ...state.data, tasks: action.tasks, sections: action.sections }
       return { ...state, data: log(data, user, en ? 'Updated task sections' : 'Aufgabenbereiche geändert', 'task') }
@@ -173,7 +186,7 @@ export function reducer(state: State, action: Action): State {
       const data = {
         ...state.data,
         seatingTables: action.guest.status === 'declined'
-          ? withoutGuest(state.data, action.guest.id, user)
+          ? withoutGuests(state.data, new Set([action.guest.id]), user)
           : state.data.seatingTables,
         guests: state.data.guests.map((g) =>
           g.id === action.guest.id
@@ -195,7 +208,7 @@ export function reducer(state: State, action: Action): State {
     case 'deleteGuest': {
       const g = state.data.guests.find((x) => x.id === action.id)
       const guests = state.data.guests.filter((x) => x.id !== action.id)
-      const seatingTables = withoutGuest(state.data, action.id, user)
+      const seatingTables = withoutGuests(state.data, new Set([action.id]), user)
       const data = { ...state.data, guests, seatingTables }
       return g
         ? { ...state, data: log(data, user, `${en ? 'Deleted guest' : 'gelöscht Gast'} „${g.name}“`, 'guest') }
@@ -227,10 +240,10 @@ export function reducer(state: State, action: Action): State {
   }
 }
 
-function withoutGuest(data: AppData, id: string, user: string) {
+function withoutGuests(data: AppData, ids: Set<string>, user: string) {
   const sizes=partySizes(data.guests)
-  return (data.seatingTables ?? []).map(t => t.guestIds.includes(id)
-    ? reconcileSeats({ ...t, guestIds: t.guestIds.filter(g => g !== id), updatedAt: Date.now(), updatedBy: user },sizes,t)
+  return (data.seatingTables ?? []).map(t => t.guestIds.some(id=>ids.has(id))
+    ? reconcileSeats({ ...t, guestIds: t.guestIds.filter(g => !ids.has(g)), updatedAt: Date.now(), updatedBy: user },sizes,t)
     : t)
 }
 

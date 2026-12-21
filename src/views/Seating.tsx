@@ -1,3 +1,4 @@
+import BulkDelete from './BulkDelete'
 import Hall from './Hall'
 import GuestTree from './GuestTree'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -328,7 +329,14 @@ export default function Seating() {
       {!!tables.length && editable && <p className="seat-hint">{lang==='de'
         ? 'Plätze ziehen oder zwei Plätze antippen, um zu tauschen. Begleitungen bleiben am selben Tisch.'
         : 'Drag a guest or tap two seats to move or swap. Companions move between tables together.'}</p>}
-      {!!tables.length && sort.control}
+      {!!tables.length && sort.toolbar(editable && !editing && <BulkDelete title={t('seating')}
+        rows={[...tables].sort(sort.compare).map(tb=>({id:tb.id,name:tb.name,detail:t('tableSize')+' · '+tb.capacity}))}
+        note={lang==='de'?'Gäste bleiben auf der Gästeliste.':'Guests will return to the unseated list.'}
+        remove={ids=>{
+          save(tables.filter(tb=>!ids.has(tb.id)),(lang==='de'?'Tische gelöscht · ':'Deleted tables · ')+ids.size)
+          setActiveGuest(null)
+          setPicked(null)
+        }}/>)}
       <div className="seat-tables">
         {tables.length === 0 && (
           <div className="card list empty seat-empty">

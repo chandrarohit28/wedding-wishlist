@@ -1,3 +1,4 @@
+import BulkDelete from './BulkDelete'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Inspector, footprintStyle, standard } from './Furniture'
 import { occupiedSeats, uid } from '../seating'
@@ -270,6 +271,8 @@ export default function Hall({ tables, sizes, save, guests }: {
       </div>
     </div>
     {!draft && editable && <div className="palette inventory">
+      {!!fixtures.length && !item && <BulkDelete title={lang==='de'?'Objekte':'Floor objects'} rows={fixtures}
+        remove={ids=>updateFixtures(fixtures.filter(f=>!ids.has(f.id)))}/>}
       {[...tables, ...fixtures].map(i => <button className="chip" key={i.id} onClick={() => setCurrent(i.id)}>{i.name}</button>)}
     </div>}
     {item && <Inspector key={item.id} item={item} close={closeInspector}

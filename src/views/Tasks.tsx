@@ -1,3 +1,4 @@
+import BulkDelete from './BulkDelete'
 import Templates, { chapterSuggestions, taskSuggestions } from './Templates'
 import { BookOpen, ChevronRight, Plus } from 'lucide-react'
 import { uid } from '../seating'
@@ -234,7 +235,9 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           {(Object.keys(filters) as Filter[]).map(key=><option key={key} value={key}>{filters[key]}</option>)}
         </select>
       </div>
-      {sort.control}
+      {sort.toolbar(!editingId && <BulkDelete title={t('tasks')}
+        rows={rows.map(x=>({id:x.id,name:x.title,detail:[x.assignee,x.dueDate].filter(Boolean).join(' · ')}))}
+        remove={ids=>dispatch({type:'bulkDelete',section:'tasks',ids})}/>)}
       <div className="task-progress">
         <div className="task-progress-head">
           <span>
