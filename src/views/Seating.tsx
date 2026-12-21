@@ -1,4 +1,5 @@
 import Hall from './Hall'
+import GuestTree from './GuestTree'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useStore } from '../store'
@@ -13,7 +14,6 @@ import {
   partySize,
   occupiedSeats,
   freeSeats,
-  initialsOf,
   isSeatingComplete,
   moveGuest,
   nextTableNumber,
@@ -39,6 +39,7 @@ export default function Seating() {
     name:[t('tableName'),tb=>tb.name],
     capacity:[t('tableSize'),tb=>tb.capacity],free:[t('freeSeats'),tb=>freeSeats(tb,sizes)],
   },'name')
+  const [waitingSearch,setWaitingSearch]=useState('')
   const [includeWaiting,setIncludeWaiting] = useState(false)
   const [allowGrowth, setAllowGrowth] = useState(false)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
@@ -82,6 +83,8 @@ export default function Seating() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [data.guests, tables])
 
+  const waitingQuery=familyKey(waitingSearch)
+  const waiting=pool.filter(g=>familyKey([g.name,g.family].join(' ')).includes(waitingQuery))
   const autoCandidates = pool.filter(g=>includeWaiting || g.status==='confirmed')
   const seatedCount = tables.reduce((n, table) => n + occupiedSeats(table, sizes), 0)
   const seatableTotal = seatableGuests(data.guests).reduce((n, g) => n + partySize(g), 0)
@@ -298,6 +301,30 @@ export default function Seating() {
         </div>
         <AssignGuests expanded table={table} tables={tables} free={freeSeats(table, sizes)} onMove={place} />
       </>} /> : <>
+      {!!pool.length && <details className="waiting-list">
+        <summary>{t('unseated')} · {seatableTotal-seatedCount}
+          <small>{pool.filter(g=>g.status==='confirmed').reduce((n,g)=>n+partySize(g),0)} {t('confirmed')}</small>
+        </summary>
+        <input type="search" className="search" value={waitingSearch} aria-label={t('search')+' · '+t('unseated')}
+          placeholder={lang==='de'?'Name oder Familie':'Name or family'} onChange={e=>setWaitingSearch(e.target.value)}/>
+        {!waiting.length && <p>{t('noItems')}</p>}
+        <GuestTree guests={waiting} expanded={!!waitingQuery} render={g=>
+          <div className="guest">
+            <div className="guest-info">
+              <div className="guest-name">{guestLabel(g.id)}</div>
+              <small>{t(g.status)}</small>
+            </div>
+            {editable && <select className="seat-picker-select" value=""
+              aria-label={t('table')+' · '+g.name}
+              onChange={e=>{if(e.target.value) place(g.id,e.target.value)}}>
+              <option value="">{t('table')}…</option>
+              {tables.map(tb=><option key={tb.id} value={tb.id} disabled={freeSeats(tb,sizes)<partySize(g)}>
+                {tb.name} · {freeSeats(tb,sizes)} {t('freeSeats')}
+              </option>)}
+            </select>}
+          </div>
+        }/>
+      </details>}
       {!!tables.length && editable && <p className="seat-hint">{lang==='de'
         ? 'Plätze ziehen oder zwei Plätze antippen, um zu tauschen. Begleitungen bleiben am selben Tisch.'
         : 'Drag a guest or tap two seats to move or swap. Companions move between tables together.'}</p>}
@@ -330,50 +357,6 @@ export default function Seating() {
           ))}
       </div>
 
-      {editable && <>
-      <h3 className="section-title">
-        {t('unseated')} · {seatableTotal - seatedCount}
-      </h3>
-      <div className="card seat-pool">
-        {pool.length === 0 ? (
-          <div className="empty">
-            {complete ? t('noUnseated') : seatableTotal ? t('tableOver') : t('noItems')}
-          </div>
-        ) : (
-          <>
-            <div className="seat-pool-chips">
-              {pool.map((g) => (
-                <button
-                  key={g.id}
-                  className={`seat-chip ${activeGuest?.tableId === null && activeGuest?.guestId === g.id ? 'active' : ''}`}
-                  onClick={() => {
-                    setPicked(null)
-                    activeGuest?.tableId === null && activeGuest.guestId === g.id
-                      ? setActiveGuest(null)
-                      : setActiveGuest({ tableId: null, guestId: g.id })
-                  }}
-                >
-                  <span className="seat-chip-avatar">{initialsOf(g.name)}</span>
-                  {guestLabel(g.id)}
-                </button>
-              ))}
-            </div>
-            {activeGuest?.tableId === null && (
-              <SeatPicker
-                guestName={guestLabel(activeGuest.guestId)}
-                sizes={sizes}
-                size={sizes.get(activeGuest.guestId) ?? 1}
-                currentTableId={null}
-                tables={tables}
-                onPick={(to) => place(activeGuest.guestId, to)}
-                onDone={() => setActiveGuest(null)}
-              />
-            )}
-          </>
-        )}
-      </div>
-
-      </>}
       </>}
       {toast && <div role="status" className="toast">{toast}</div>}
     </div>

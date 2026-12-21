@@ -93,7 +93,7 @@ export default function Payments() {
         </div>
       </div>}
       {!!data.payments.length && sort.control}
-      <div className="card list">
+      <div className="payment-list">
         {rows.length === 0 && <div className="empty">
           {t('noItems')} {data.payments.length > 0 && <button className="btn" onClick={clearFilters}>{t('all')}</button>}
         </div>}
