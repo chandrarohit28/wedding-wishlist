@@ -19,6 +19,7 @@ export function projectPlan(data: AppData, { id, access }: Member): AppData {
     sections: access.tasks === 'none' ? [] : assigned
       ? data.sections?.filter(s => visible.has(s.id))
       : data.sections,
+    vendors: access.vendors==='read' || access.vendors==='edit' ? data.vendors ?? [] : [],
     payments: access.payments === 'none' ? [] : data.payments,
     guests: access.guests === 'none' ? [] : seating ? data.guests
       : data.guests.map(({ table: _table, ...guest }) => guest),
@@ -92,12 +93,13 @@ function validateTables(tables: SeatingTable[], guests: Guest[], before: Seating
 export function mergePlan(data: AppData, submitted: unknown, member: Member): AppData {
   const { access } = member
   allow(access.admin || access.tasks === 'edit' || access.tasks === 'assigned-edit' ||
-    access.payments === 'edit' || access.guests === 'edit' || access.seating === 'edit')
+    access.vendors === 'edit' || access.payments === 'edit' || access.guests === 'edit' || access.seating === 'edit')
   allow(!!submitted && typeof submitted === 'object' && !Array.isArray(submitted))
   const input = parsePlan(JSON.stringify({ activity: [], ...submitted }), 'submission')
   const tables = data.seatingTables ?? []
   if (access.admin) {
     validateTables(input.seatingTables!, input.guests, tables)
+    if (!input.vendors && data.vendors) input.vendors=data.vendors
     return input
   }
 
@@ -130,6 +132,10 @@ export function mergePlan(data: AppData, submitted: unknown, member: Member): Ap
       return { ...task, completedAt: now, completedBy: member.name }
     })
   }
+  if (access.vendors === 'edit') {
+    result.vendors=stamp(data.vendors ?? [],input.vendors ?? data.vendors ?? [],member,now)
+  } else allow(same(input.vendors ?? [],view.vendors ?? []))
+
   if (access.payments === 'edit') {
     allow(input.payments.every(p => p.currency === data.settings.currency &&
       (p.amount === undefined || Math.round((p.paidAmount ?? 0) * 100) <= Math.round(p.amount * 100))))
@@ -161,7 +167,7 @@ export function mergePlan(data: AppData, submitted: unknown, member: Member): Ap
     validateTables(nextTables, result.guests, tables)
   }
   result.seatingTables = stamp(tables, nextTables, member, now)
-  const changes = (['settings', 'sections', 'tasks', 'payments', 'guests', 'seatingTables'] as const)
+  const changes = (['settings', 'sections', 'tasks', 'payments', 'vendors', 'guests', 'seatingTables'] as const)
     .filter(key => !same(data[key], result[key]))
   if (changes.length) {
     result.activity = [{

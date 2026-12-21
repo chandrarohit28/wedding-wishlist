@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useStore } from '../store'
 import { TASK_STATUSES, type Task } from '../types'
@@ -20,7 +20,8 @@ export function useSort<T>(fields: Record<string, Field<T>>, initial: string, de
     if (bv == null || bv === '') return -1
     return sign * (typeof av === 'number' && typeof bv === 'number' ? av-bv : collator.compare(String(av),String(bv)))
   }
-  const control = <div className="sort-bar">
+  const toolbar = (action?:ReactNode) => <div className="sort-bar">
+    {action}
     <label>{label}
       <select aria-label={label} value={key} onChange={e=>{setKey(e.target.value); setReverse(false)}}>
         {Object.entries(fields).map(([k,[name]])=><option key={k} value={k}>{name}</option>)}
@@ -29,16 +30,14 @@ export function useSort<T>(fields: Record<string, Field<T>>, initial: string, de
     <button className="btn sm" aria-label={lang==='de'?'Reihenfolge umkehren':'Reverse order'}
       aria-pressed={reverse} onClick={()=>setReverse(!reverse)}>{reverse ? <ArrowDown size={16}/> : <ArrowUp size={16}/>}</button>
   </div>
-  return {control,compare,key}
+  return {control:toolbar(),toolbar,compare,key}
 }
 
-export function useTaskSort(timeline=false) {
-  const {lang,t}=useStore()
+export function useTaskSort() {
+  const {t}=useStore()
   return useSort<Task>({
-    ...(timeline
-      ? {time:[lang==='de'?'Uhrzeit':'Time',(x:Task)=>x.time] as Field<Task>}
-      : {due:[t('dueDate'),(x:Task)=>x.dueDate] as Field<Task>}),
+    due:[t('dueDate'),x=>x.dueDate],
     status:[t('status'),x=>TASK_STATUSES.indexOf(x.status)],
     assignee:[t('assignee'),x=>x.assignee],
-  },timeline?'time':'due')
+  },'due')
 }

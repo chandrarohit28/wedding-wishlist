@@ -1,5 +1,6 @@
+import BulkDelete from './BulkDelete'
 import { useSort } from './Sort'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Link2 } from 'lucide-react'
 import Templates from './Templates'
 import { uid } from '../seating'
 import { useState } from 'react'
@@ -26,7 +27,7 @@ function overdue(p: Payment) {
 }
 
 export default function Payments() {
-  const { data, t, de, money, statusLabel, access } = usePayments()
+  const { data, t, de, money, statusLabel, access, dispatch } = usePayments()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'overdue' | PaymentStatus>('all')
@@ -37,7 +38,7 @@ export default function Payments() {
     due:[t('dueDate'),p=>p.dueDate],
     remaining:[t('remaining'),p=>p.amount == null ? undefined : paymentRemaining(p)],
   },'smart',(a,b)=>Number(paymentStatusOf(a)==='paid')-Number(paymentStatusOf(b)==='paid') || byDeadline(a,b))
-  const matches = data.payments.filter(p => [p.name, p.vendor, p.notes]
+  const matches = data.payments.filter(p => [p.name, data.vendors?.find(v=>v.id===p.vendorId)?.name ?? p.vendor, p.notes]
     .some(field => field?.toLowerCase().includes(query.trim().toLowerCase())))
   const rows = matches.filter(p => filter === 'all' || (filter === 'overdue' ? overdue(p) : paymentStatusOf(p) === filter))
     .sort(sort.compare)
@@ -92,8 +93,10 @@ export default function Payments() {
           ))}
         </div>
       </div>}
-      {!!data.payments.length && sort.control}
-      <div className="card list">
+      {!!data.payments.length && sort.toolbar(access.payments==='edit' && !adding && <BulkDelete title={t('payments')}
+        rows={rows.map(p=>({id:p.id,name:p.name,detail:(p.amount==null?'':money(p.amount)+' · ')+statusLabel[paymentStatusOf(p)]}))}
+        remove={ids=>dispatch({type:'bulkDelete',section:'payments',ids})}/>)}
+      <div className="payment-list">
         {rows.length === 0 && <div className="empty">
           {t('noItems')} {data.payments.length > 0 && <button className="btn" onClick={clearFilters}>{t('all')}</button>}
         </div>}
@@ -104,7 +107,9 @@ export default function Payments() {
 }
 
 function PaymentRow({ p }: { p: Payment }) {
-  const { t, lang, dispatch, userName, money, de, statusLabel, access } = usePayments()
+  const { t, lang, dispatch, userName, money, de, statusLabel, access, data } = usePayments()
+  const linked=data.vendors?.find(v=>v.id===p.vendorId)
+  const vendorName=linked?.name ?? p.vendor
   const [advance, setAdvance] = useState('')
   const [editing, setEditing] = useState(false)
   const status = paymentStatusOf(p)
@@ -123,7 +128,9 @@ function PaymentRow({ p }: { p: Payment }) {
   return (
     <details className={'pay ' + (status === 'paid' ? 'is-paid' : '')}>
       <summary className="pay-top">
-        <span className="pay-name">{p.name}</span>
+        <span className="pay-name">{p.name}
+          {linked && <small className="linked-vendor"><Link2 size={13}/> {linked.name}</small>}
+        </span>
         <span className={'pay-badge ' + status}>{statusLabel[status]}</span>
         <strong>{p.amount == null ? (de?'Preis offen':'Price pending') : money(p.amount)}</strong>
         <ChevronDown size={16} aria-hidden />
@@ -132,7 +139,8 @@ function PaymentRow({ p }: { p: Payment }) {
           <span className="pay-bar-fill" style={{width:progress===undefined?'100%':progress+'%'}} />
         </span>
       </summary>
-      {p.vendor && <div className="pay-vendor">{p.vendor}</div>}
+      {!linked && vendorName && <div className="pay-vendor">{vendorName}</div>}
+      {linked && <div className="pay-vendor">{linked.service} · {linked.name}</div>}
       {p.notes && <div className="pay-vendor">{p.notes}</div>}
       {p.dueDate && <div className={'pay-due-date ' + (overdue(p) ? 'plan-warning' : '')}>
         {overdue(p) ? t('overdueTasks') : t('dueDate')} · {fmtDate(p.dueDate, lang)}
@@ -175,11 +183,15 @@ function PaymentRow({ p }: { p: Payment }) {
 }
 
 function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => void }) {
-  const { t, dispatch, userName, currency, de, money } = usePayments()
+  const { t, dispatch, userName, currency, de, money, data, access } = usePayments()
   const [name, setName] = useState(p?.name ?? '')
   const [amount, setAmount] = useState(p?.amount == null ? '' : String(p.amount))
   const [paid, setPaid] = useState(p ? String(paymentPaid(p)) : '')
-  const [vendor, setVendor] = useState(p?.vendor ?? '')
+  const vendors=data.vendors ?? []
+  const [vendorId,setVendorId]=useState(p?.vendorId ?? '')
+  const selected=vendors.find(v=>v.id===vendorId)
+  const [manual,setManual]=useState(p?.vendor ?? '')
+  const missing=!!vendorId && !selected && access.vendors!=='none'
   const [dueDate, setDueDate] = useState(p?.dueDate ?? '')
   const [notes, setNotes] = useState(p?.notes ?? '')
   const [initialVersion] = useState(p?.updatedAt)
@@ -199,7 +211,8 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
       amount: total,
       paidAmount: unchanged ? p.paidAmount : deposit,
       status: unchanged ? paymentStatusOf(p) : total != null && total === deposit ? 'paid' : deposit ? 'partial' : 'open',
-      vendor: vendor.trim() || undefined,
+      vendor: selected?.name ?? (manual.trim() || undefined),
+      vendorId: missing ? undefined : vendorId || undefined,
       dueDate: dueDate || undefined,
       notes: notes.trim() || undefined,
       currency,
@@ -235,10 +248,22 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
         {t('remaining')} · <strong>{money(total - deposit)}</strong>
       </div>}
       <div className="field-row">
-        <label className="field">
-          <span>{t('vendor')}</span>
-          <input value={vendor} onChange={e => setVendor(e.target.value)} />
-        </label>
+        <div className="field">
+          {(vendors.length>0 || missing) && <label className="field">
+            <span>{t('vendor')}</span>
+            <select value={selected?.id ?? ''} onChange={event=>{
+              setVendorId(event.target.value)
+              setManual('')
+            }}>
+              <option value="">{de?'Nicht verknüpft':'No linked vendor'}</option>
+              {vendors.map(v=><option key={v.id} value={v.id}>{v.name} · {v.service}</option>)}
+            </select>
+          </label>}
+          {!selected && <label className="field">
+            <span>{vendors.length || missing ? (de?'Freier Name (optional)':'Custom name (optional)') : t('vendor')}</span>
+            <input value={manual} onChange={e=>{setManual(e.target.value);setVendorId('')}} />
+          </label>}
+        </div>
         <label className="field">
           <span>{t('dueDate')}</span>
           <input type="date" min="0001-01-01" max="9999-12-31" value={dueDate} onChange={e => setDueDate(e.target.value)} />

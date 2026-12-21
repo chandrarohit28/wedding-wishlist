@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { buildSeedData, CATEGORY_IDS, starterTasks } from './seed'
+import { demoPlan } from './demo'
+import { partySize, partySizes, occupiedSeats } from './seating'
+import { parsePlan } from './persistence'
 import { calendar, deadlines } from './calendar'
 import { formatMoney } from './money'
 
 describe('Wedding setup', () => {
+  it.each(['en','de'] as const)('has a coherent 120-person %s test wedding',lang=>{
+    const data=parsePlan(JSON.stringify(demoPlan(lang)))
+    const count=(status?:string)=>data.guests.filter(g=>!status || g.status===status).reduce((n,g)=>n+partySize(g),0)
+    expect([count(),count('confirmed'),count('declined')]).toEqual([120,100,8])
+    expect(data.settings.totalBudget).toBe(20000)
+    const tables=data.seatingTables!
+    const sizes=partySizes(data.guests)
+    expect(tables.every(t=>occupiedSeats(t,sizes)<=t.capacity)).toBe(true)
+    expect(tables.reduce((n,t)=>n+occupiedSeats(t,sizes),0)).toBe(84)
+    const confirmed=data.guests.filter(g=>g.status==='confirmed').map(g=>g.id)
+    expect(tables.flatMap(t=>t.guestIds).every(id=>confirmed.includes(id))).toBe(true)
+  })
   it('starts private and empty with independent plans', () => {
     const plan = buildSeedData()
     expect(plan.guests).toEqual([])

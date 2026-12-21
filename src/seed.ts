@@ -45,7 +45,7 @@ const milestones: [number, CategoryId, string, string][] = [
   [60, 'kuchen', 'Torte bestätigen', 'Confirm the cake order'],
   [35, 'kurz-davor', 'Fehlende Rückmeldungen einholen', 'Follow up on missing RSVPs'],
   [28, 'kurz-davor', 'Sitzplan und Essenswünsche bestätigen', 'Confirm seating and dietary needs'],
-  [14, 'kurz-davor', 'Ablauf an alle Dienstleister schicken', 'Share the timeline with vendors'],
+  [14, 'kurz-davor', 'Ablauf an alle Dienstleister schicken', 'Share the wedding day schedule with vendors'],
   [1, 'eve', 'Ringe und Dokumente einpacken', 'Pack rings and documents'],
   [0, 'am-tag', 'Ansprechperson vor Ort einweisen', 'Brief the day-of coordinator'],
 ]

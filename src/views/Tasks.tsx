@@ -1,11 +1,12 @@
-import Templates from './Templates'
+import BulkDelete from './BulkDelete'
+import Templates, { chapterSuggestions, taskSuggestions } from './Templates'
 import { BookOpen, ChevronRight, Plus } from 'lucide-react'
 import { uid } from '../seating'
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { useTaskSort } from './Sort'
 import './planning.css'
 import { useStore } from '../store'
-import { categoriesFor, CATEGORY_IDS } from '../seed'
+import { categoriesFor } from '../seed'
 import type { Task, TaskStatus, CategoryId } from '../types'
 import { TASK_STATUSES, STATUS_PROGRESS } from '../types'
 import { fmtDate, isOverdue, timeAgo } from '../time'
@@ -33,6 +34,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const [chooser, setChooser] = useState(data.tasks.length === 0)
   const [custom, setCustom] = useState('')
   const ideas=useRef<HTMLDialogElement>(null)
+  const bar=useRef<HTMLDivElement>(null)
   const [starter, setStarter] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const de = lang === 'de'
@@ -122,7 +124,15 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const doneCount=chapterTasks.filter(x=>x.status==='done').length
   const pct=chapterTasks.length ? Math.round(chapterTasks.reduce((s,x)=>s+STATUS_PROGRESS[x.status],0)*100/chapterTasks.length) : 0
   const chapter=categories.find(c=>c.id===cat)?.[lang] ?? cat.slice(7)
+  const hasIdeas=cat!=='all' && taskSuggestions(cat,lang).length>0
   const choosing=chooser || (!total && cat==='all')
+  useEffect(()=>{
+    const rail=bar.current
+    const button=rail?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if(!rail || !button || rail.scrollWidth<=rail.clientWidth) return
+    const diff=button.getBoundingClientRect().left-rail.getBoundingClientRect().left
+    if(diff<0 || diff+button.offsetWidth>rail.clientWidth) rail.scrollLeft+=diff-(rail.clientWidth-button.offsetWidth)/2
+  },[cat,choosing,showForm])
   const names = new Set([userName, ...data.tasks.map(task => task.assignee)])
   const filters: Record<Filter, string> = {
     all: t('all'), mine:t('mine'), open: t('open'), overdue: t('overdueTasks'), important: t('important'),
@@ -142,21 +152,26 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         {!choosing && cat!=='all' && !showForm &&
           <button className="btn primary" onClick={()=>{setEditingId(null);setShowForm(true)}}>+ {t('addTask')}</button>}
         <div className="task-tools">
-          {!choosing && cat!=='all' && !!total && <button className="btn sm" onClick={()=>openChapter('all')}>
-            {de?'Alle Aufgaben':'All tasks'}
-          </button>}
           {(!!total || cat!=='all') && <button className="btn" onClick={()=>{
             setChooser(!chooser)
             setShowForm(false)
             setEditingId(null)
           }}>{choosing ? (de?'Zurück':'Back') : (de?'Kapitel wählen':'Choose a chapter')}</button>}
           {!choosing && cat!=='all' && !showForm && <>
-            {CATEGORY_IDS.includes(cat) && <button className="btn" onClick={()=>ideas.current?.showModal()}>
+            {hasIdeas && <button className="btn" onClick={()=>ideas.current?.showModal()}>
               {de?'Ideen':'Ideas'}
             </button>}
           </>}
         </div>
       </div>
+      {!choosing && !showForm && <div ref={bar} className="chapter-bar" role="group" aria-label={t('category')}>
+        {!!total && <button aria-pressed={cat==='all'} onClick={()=>openChapter('all')}>
+          {de?'Alle Aufgaben':'All tasks'}<ChapterCount tasks={data.tasks}/>
+        </button>}
+        {categories.map(c=><button key={c.id} aria-pressed={cat===c.id} onClick={()=>openChapter(c.id)}>
+          {c[lang]}<ChapterCount tasks={data.tasks.filter(task=>task.category===c.id)} />
+        </button>)}
+      </div>}
       {choosing ? <section className="chapters">
         <h3><BookOpen size={22} /> {de ? 'Wählt ein Kapitel' : 'Choose a chapter'}</h3>
         <p>{de ? 'Eigene Aufgaben schreiben oder Ideen auswählen.' : 'Write your own tasks or pick a few ideas to get started.'}</p>
@@ -171,6 +186,11 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
             value={custom} onChange={e => setCustom(e.target.value)} placeholder={de ? 'Eigenes Kapitel benennen' : 'Name your own chapter'} />
           <button className="btn primary" disabled={!custom.trim()}><Plus size={16}/> {de ? 'Kapitel anlegen' : 'Create chapter'}</button>
         </form>
+        <div className="suggestion-row">
+          {chapterSuggestions(lang)
+            .filter(name=>!categories.some(c=>c[lang].toLowerCase()===name.toLowerCase()))
+            .map(name=><button key={name} type="button" onClick={()=>setCustom(name)}>+ {name}</button>)}
+        </div>
         <div className="chapter-grid">
           {categories.map((c, i) => <button key={c.id} onClick={() => openChapter(c.id)}>
             <small aria-hidden>{String(i + 1).padStart(2, '0')}</small>
@@ -183,7 +203,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         </button>
         {starter && <Templates chapter="starter" onAdded={() => openChapter('all')} />}
       </section> : <>
-      {cat!=='all' && CATEGORY_IDS.includes(cat) && <dialog ref={ideas} className="chapter-ideas" aria-label={chapter}>
+      {cat!=='all' && hasIdeas && <dialog ref={ideas} className="chapter-ideas" aria-label={chapter}>
         <div className="view-head"><h3>{chapter}</h3>
           <button className="btn sm" onClick={()=>ideas.current?.close()}>{de?'Schließen':'Close'}</button>
         </div>
@@ -215,7 +235,9 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           {(Object.keys(filters) as Filter[]).map(key=><option key={key} value={key}>{filters[key]}</option>)}
         </select>
       </div>
-      {sort.control}
+      {sort.toolbar(!editingId && <BulkDelete title={t('tasks')}
+        rows={rows.map(x=>({id:x.id,name:x.title,detail:[x.assignee,x.dueDate].filter(Boolean).join(' · ')}))}
+        remove={ids=>dispatch({type:'bulkDelete',section:'tasks',ids})}/>)}
       <div className="task-progress">
         <div className="task-progress-head">
           <span>
@@ -445,7 +467,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
       <div className="field-row">
         {categoryField}
         <label className="field">
-          <span>{t('timeline')} · HH:mm</span>
+          <span>{lang==='de'?'Uhrzeit':'Time'} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
         <Assignment id={assigneeId} name={assignee} change={id => { setAssigneeId(id); setAssignee('') }} rename={setAssignee} />
@@ -498,7 +520,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
 }
 
 export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; onDone: (saved?: { category: CategoryId; title: string }) => void; defaultCategory?: CategoryId }) {
-  const { t, dispatch, userName } = useStore()
+  const { t, dispatch, userName, lang, data } = useStore()
   const [title, setTitle] = useState('')
   const { category, categoryField } = useCategoryField(defaultCategory ?? 'sonstiges')
   const [assignee, setAssignee] = useState('')
@@ -508,6 +530,9 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
   const [notes, setNotes] = useState('')
   const [time, setTime] = useState('')
   const [important, setImportant] = useState(false)
+
+  const suggestions=category && fixed ? taskSuggestions(category,lang)
+    .filter(name=>!data.tasks.some(task=>task.category===category && task.title===name)) : []
 
   function save() {
     if (!title.trim() || !category) return
@@ -544,10 +569,13 @@ export function TaskForm({ onDone, defaultCategory, fixed }: { fixed?: boolean; 
           autoFocus
         />
       </label>
+      {!!suggestions.length && <div className="suggestion-row">
+        {suggestions.slice(0,3).map(name=><button type="button" key={name} onClick={()=>setTitle(name)}>{name}</button>)}
+      </div>}
       <div className="field-row">
         {!fixed && categoryField}
         <label className="field">
-          <span>{t('timeline')} · HH:mm</span>
+          <span>{lang==='de'?'Uhrzeit':'Time'} · HH:mm</span>
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
         <Assignment id={assigneeId} name={assignee} change={id => { setAssigneeId(id); setAssignee('') }} rename={setAssignee} />

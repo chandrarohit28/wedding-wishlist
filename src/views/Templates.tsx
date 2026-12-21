@@ -23,6 +23,28 @@ const expenses = [
   ['Details|Details', 'Blumen|Flowers', 'Dekoration|Decorations', 'Papeterie|Stationery', 'Eheringe|Wedding rings', 'Styling|Hair & makeup', 'Transport|Transport'],
 ]
 
+const extraChapters=[
+  {en:'Invitations',de:'Einladungen',tasks:[
+    'Adressen sammeln|Collect mailing addresses','Einladungstext prüfen|Proofread the invitation','Rückmeldefrist festlegen|Set the RSVP deadline']},
+  {en:'Transport',de:'Anreise',tasks:[
+    'Shuttle buchen|Book a shuttle','Abholorte bestätigen|Confirm pickup points','Rückfahrt planen|Arrange rides home']},
+  {en:'Honeymoon',de:'Flitterwochen',tasks:[
+    'Reisepässe prüfen|Check passports','Unterkunft buchen|Book accommodation','Urlaub beantragen|Request time off']},
+  {en:'Accommodation',de:'Unterkünfte',tasks:[
+    'Zimmerkontingent reservieren|Reserve a block of rooms','Hotelinfos teilen|Share hotel details','Anreisezeiten bestätigen|Confirm check-in times']},
+]
+
+export function chapterSuggestions(lang:'en'|'de'){
+  return extraChapters.map(c=>c[lang])
+}
+
+export function taskSuggestions(chapter:CategoryId, lang:'en'|'de') {
+  const name=chapter.startsWith('custom:') ? chapter.slice(7).toLowerCase() : ''
+  const extra=extraChapters.find(c=>[c.en,c.de].some(title=>title.toLowerCase()===name))
+  const options=extra?.tasks ?? ideas[chapter as keyof typeof ideas] ?? []
+  return options.map(pair=>pair.split('|')[lang==='de'?0:1])
+}
+
 export default function Templates({ payments = false, day, chapter, onAdded }: {
   payments?: boolean
   chapter?: CategoryId | 'starter'
@@ -44,7 +66,7 @@ export default function Templates({ payments = false, day, chapter, onAdded }: {
     ? expenses[Number(group)].slice(1).map(pair => ({ title: local(pair) }))
     : group === 'starter' ? milestones : [
       ...milestones.filter(m => m.category === group),
-      ...ideas[group as keyof typeof ideas].map(pair => ({ title: local(pair), category: group as CategoryId })),
+      ...taskSuggestions(group as CategoryId,lang).map(title => ({ title, category: group as CategoryId })),
     ]
   const exists = (item: Idea) => payments
     ? data.payments.some(p => p.name === item.title)

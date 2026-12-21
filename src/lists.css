@@ -70,18 +70,6 @@ details.pay {padding:0 16px}
 }
 
 .is-child {align-self:center; font-size:14px; white-space:nowrap}
-.household {border-bottom:1px solid var(--line); overflow-wrap:anywhere}
-.household summary {cursor:pointer; padding:15px 16px; color:var(--accent-deep)}
-.household summary:hover,.household[open] summary {background:var(--accent-soft)}
-.household summary strong {font:500 19px var(--font-display)}
-.rsvp-counts {display:flex; margin:5px 0 0 18px; gap:4px 14px; flex-wrap:wrap; color:var(--ink-2); font-size:13px}
-.rsvp-counts b {color:var(--ok)}
-.family-tree,.children {margin:0 0 8px 18px; border-left:1px solid var(--line)}
-.children {margin-left:26px; padding-top:6px}
-.children>strong {padding-left:12px; color:var(--accent); font-size:13px}
-.family-tree .guest {position:relative; padding:10px 12px}
-.family-tree .guest::before {content:''; position:absolute; left:0; width:10px; height:1px; background:var(--line)}
-.guest-name small {font-weight:400; color:var(--ink-2)}
 .pay-top .pay-bar {display:block; grid-column:1/-1; margin:3px 0 0; height:5px}
 .pay-bar-fill {display:block}
 .is-paid .pay-bar-fill {background:var(--ok)}
@@ -117,3 +105,93 @@ details.pay {padding:0 16px}
   .task-heading .task-tools {gap:5px}
   .task-heading .task-tools .btn {padding-inline:9px}
 }
+
+/* Invitation list shared by Guests and Seating. */
+.party-choices,.guest-directory,.payment-list {display:grid; gap:10px; margin-block:12px}
+.party-choices {grid-template-columns:repeat(2,minmax(0,1fr))}
+.party-choices button,.invitation-row,.payment-list .pay,.waiting-list {
+  border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:14px; min-width:0;
+}
+.party-choices button {display:flex; align-items:center; justify-content:center; gap:9px; padding:18px 6px; cursor:pointer; font:500 17px var(--font-display)}
+.party-choices button:hover,.invitation-row summary:hover {background:var(--accent-soft)}
+.invitation-row {overflow:hidden; overflow-wrap:anywhere}
+.invitation-row summary {
+  display:grid; grid-template-columns:36px minmax(0,1fr) auto 18px; align-items:center;
+  gap:5px 12px; padding:12px 16px; cursor:pointer; list-style:none
+}
+.invitation-row summary::-webkit-details-marker {display:none}
+.party-icon {display:grid; place-items:center; width:36px; height:36px; border-radius:50%; color:var(--accent); background:var(--accent-soft)}
+.invitation-row summary strong {font:500 18px/1.2 var(--font-display)}
+.tree-arrow {transition:transform .24s; color:var(--accent)}
+.invitation-row[open] .tree-arrow {transform:rotate(90deg)}
+.invitation-row[open] {border-color:var(--accent)}
+.rsvp-counts {display:flex; gap:5px 12px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--ink-2)}
+.rsvp-counts b,.reply,.companion {padding:4px 9px; border-radius:20px; font-size:12px; font-weight:600; background:var(--accent-soft)}
+.rsvp-counts b,.reply.confirmed {color:var(--ok); background:var(--ok-soft)}
+.reply.declined {color:var(--danger)}
+.companion {margin-left:7px; color:var(--accent)}
+.family-tree {padding:0 12px 10px 33px}
+.tree-node,.children {position:relative; padding-left:19px; border-left:2px solid var(--line)}
+.tree-node::before,.children::before {content:''; position:absolute; top:25px; left:0; width:15px; border-top:2px solid var(--line)}
+.tree-node::after {content:''; position:absolute; left:12px; top:22px; background:var(--accent); width:7px; height:7px; border-radius:50%}
+.children>strong {display:block; padding:16px 10px 6px; font-size:13px; color:var(--accent)}
+.family-tree .guest {padding:9px 10px; min-height:52px; border-bottom:none; background:var(--bg); margin-left:6px; border-radius:10px}
+.tree-node {padding-bottom:5px}
+.waiting-list {margin:12px 0; padding:0 14px}
+.waiting-list>summary {cursor:pointer; padding:15px 0; font-weight:650}
+.waiting-list>summary small {margin-left:10px; color:var(--ok)}
+.waiting-list .seat-picker-select {max-width:100%; min-height:36px}
+.waiting-list .guest-directory {max-height:55vh; overflow:auto; overscroll-behavior:contain}
+.payment-list .pay {border-color:color-mix(in srgb,var(--accent) 35%,var(--line)); overflow-wrap:anywhere}
+.payment-list .pay[open] {border-color:var(--accent); box-shadow:0 4px 16px #56361414}
+.payment-list .pay[open] summary {border-bottom:1px solid var(--line); background:var(--accent-soft); padding-inline:16px; margin:0 -16px 14px; border-radius:13px 13px 0 0}
+.chapter-bar,.suggestion-row {display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 18px}
+.chapter-bar button,.suggestion-row button {border-radius:11px; background:var(--card); border:1px solid var(--line); color:var(--ink); font:inherit; font-size:13px; padding:9px 12px; cursor:pointer}
+.chapter-bar button[aria-pressed=true] {color:var(--paper); background:var(--rail)}
+.chapter-bar small {margin-left:9px; font-variant-numeric:tabular-nums}
+.suggestion-row button,.chapter-bar button:hover:not([aria-pressed=true]) {background:var(--accent-soft); color:var(--accent-deep)}
+@media(max-width:680px){
+  .chapter-bar {flex-wrap:nowrap; overflow-x:auto; padding-bottom:6px; scrollbar-width:thin}
+  .chapter-bar button {white-space:nowrap}
+  .invitation-row summary {grid-template-columns:32px minmax(0,1fr) 18px; gap:5px 10px; padding:11px}
+  .invitation-row summary strong {font-size:17px}
+  .party-icon,.tree-arrow {grid-row:1/3}
+  .party-icon {width:32px; height:32px}
+  .tree-arrow {grid-column:3}
+  .rsvp-counts,.reply {grid-column:2; justify-self:start}
+  .rsvp-counts {font-size:11px; gap:4px 8px}
+  .family-tree {padding-left:25px}
+  .tree-node,.children {padding-left:13px}
+  .tree-node::before,.children::before {width:10px}
+  .tree-node::after {left:8px}
+  .family-tree .guest {flex-wrap:wrap}
+  .family-tree .guest-actions {flex-wrap:wrap; width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+  .invitation-row[open] .family-tree,.waiting-list[open] .guest-directory,.payment-list .pay[open] .pay-amounts {animation:branch-in .26s ease-out}
+  @keyframes branch-in {from {opacity:0;transform:translateY(-5px)} to {opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){.tree-arrow {transition:none}}
+.bulk-open {margin-right:auto;gap:6px}
+.sort-bar {flex-wrap:wrap}
+@media(max-width:620px){.sort-bar .bulk-open span{display:none}}
+.bulk-dialog[open] {display:flex;flex-direction:column;gap:10px;max-height:88dvh}
+.bulk-dialog :is(h3,p){margin:0}
+.bulk-dialog p,.bulk-dialog small{color:var(--ink-2)}
+.bulk-dialog label{display:flex;align-items:center;gap:10px;min-height:44px;overflow-wrap:anywhere;padding:6px}
+.bulk-dialog input{flex:none;width:19px;height:19px;accent-color:var(--accent)}
+.bulk-items{overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+.bulk-items label{border-bottom:1px solid var(--line)}
+.bulk-items .bulk-group,.bulk-items label:has(input:checked){background:var(--bg)}
+.bulk-group{font-weight:700}
+.bulk-group ~ label{padding-left:26px}
+.bulk-dialog footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.bulk-dialog footer button:first-child{margin-right:auto}
+.linked-vendor {display:flex;align-items:center;gap:4px;color:var(--ink-2);font-weight:500;font-size:12px;margin-top:3px}
+.linked-vendor svg {flex:none}
+.phone-preview {display:inline-flex;align-items:center;gap:5px}
+@media(max-width:980px){.app-header .phone-preview{display:none}}
+.device-preview {height:100dvh;display:flex;flex-direction:column;align-items:center;background:var(--bg);gap:14px;padding-bottom:14px}
+.device-preview>div {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:12px;background:var(--card);width:100%;border-bottom:1px solid var(--line)}
+.device-preview button[aria-pressed=true]{background:var(--rail);color:white}
+.device-preview iframe {flex:1;min-height:0;max-width:100%;box-sizing:content-box;border:none;outline:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px #35241520}

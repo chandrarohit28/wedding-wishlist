@@ -1,6 +1,6 @@
 import { validOutline } from './floor'
 import { CATEGORIES, buildSeedData } from './seed'
-import { TASK_STATUSES, type AppData, type Footprint, type SeatingTable, type Task } from './types'
+import { TASK_STATUSES, VENDOR_STAGES, type AppData, type Footprint, type SeatingTable, type Task } from './types'
 
 export const DATA_KEY = 'wedding-data-v1'
 export const NAME_KEY = 'wedding-user-name'
@@ -64,7 +64,7 @@ function migrate(data: AppData): AppData {
 
   // Earliest local saves lacked edit metadata. Normalize it before a plan
   // is shared so future submissions can require complete records.
-  for (const row of [...tasks, ...data.payments, ...guests, ...tables]) {
+  for (const row of [...tasks, ...data.payments, ...(data.vendors ?? []), ...guests, ...tables]) {
     row.updatedAt ??= 0
     row.updatedBy ??= 'Import'
   }
@@ -129,10 +129,11 @@ function fields(row: object, allowed: string) {
 export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup'): AppData {
   const data = JSON.parse(raw) as AppData
   const strict = mode === 'submission'
-  fields(data, 'tasks payments guests seatingTables settings activity sections')
+  fields(data, 'tasks payments vendors guests seatingTables settings activity sections')
   if (strict) check(data.guests && data.seatingTables && data.settings)
   records(data.tasks)
   records(data.payments)
+  if(data.vendors!==undefined) records(data.vendors)
   records(data.activity)
   if (data.guests !== undefined) records(data.guests)
   if (data.seatingTables !== undefined) records(data.seatingTables)
@@ -147,7 +148,7 @@ export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup')
     check(typeof section.color === 'string' && /^#[0-9a-f]{6}$/i.test(section.color))
   }
 
-  for (const row of [...data.tasks, ...data.payments, ...(data.guests ?? []), ...(data.seatingTables ?? [])]) {
+  for (const row of [...data.tasks, ...data.payments, ...(data.vendors ?? []), ...(data.guests ?? []), ...(data.seatingTables ?? [])]) {
     check(strings(row.updatedBy) && (row.updatedAt === undefined || Number.isFinite(row.updatedAt)))
     if (strict) check(typeof row.updatedBy === 'string' && Number.isFinite(row.updatedAt))
   }
@@ -165,11 +166,19 @@ export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup')
     check(t.completedAt === undefined || Number.isFinite(t.completedAt))
     check(t.important === undefined || typeof t.important === 'boolean')
   }
+  for (const v of data.vendors ?? []) {
+    fields(v,'id name service stage contact phone email contract followUp arrival arrived notes updatedAt updatedBy')
+    check(typeof v.name==='string' && v.name.trim() && typeof v.service==='string' && v.service.trim())
+    check(VENDOR_STAGES.includes(v.stage) && strings(v.contact,v.phone,v.email,v.contract,v.notes,v.arrival))
+    check(v.arrived===undefined || typeof v.arrived==='boolean')
+    check(date(v.followUp) && (!v.arrival || /^([01]\d|2[0-3]):[0-5]\d$/.test(v.arrival)))
+    check(!v.contract || new URL(v.contract).protocol==='https:')
+  }
   for (const p of data.payments) {
-    fields(p, 'id name vendor amount paidAmount currency dueDate status notes updatedAt updatedBy')
+    fields(p, 'id name vendor vendorId amount paidAmount currency dueDate status notes updatedAt updatedBy')
     check(typeof p.name === 'string' && p.name.trim() && typeof p.currency === 'string' && p.currency.trim())
     check(['paid', 'partial', 'open'].includes(p.status) && money(p.amount) && money(p.paidAmount))
-    check(strings(p.vendor, p.notes) && date(p.dueDate))
+    check(strings(p.vendor, p.vendorId, p.notes) && date(p.dueDate))
   }
   for (const g of data.guests ?? []) {
     check(g.family === undefined || (typeof g.family === 'string' && g.family.trim() && g.family.length <= 80))
