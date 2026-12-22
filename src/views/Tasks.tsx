@@ -264,7 +264,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         {Array.from(names).map(name => name && <option key={name} value={name} />)}
       </datalist>
 
-      <div key={cat} className={native ? 'task-results '+(direction===1?'forward':'backward') : 'web-task-results'}>
+      <div key={'results-'+cat} className={native ? 'task-results '+(direction===1?'forward':'backward') : 'web-task-results'}>
       {native && !showForm && <h3 aria-live="polite">{cat==='all'?(de?'Alle Aufgaben':'All tasks'):chapter}</h3>}
       {!showForm && !chapterTasks.length && <p className="empty">
         {de?'Hier ist noch nichts geplant. Füge deine erste Aufgabe hinzu.':'This chapter is empty. Add your first task to get started.'}
