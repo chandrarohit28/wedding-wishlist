@@ -1,3 +1,5 @@
+import Ideas from './Ideas'
+import { native } from '../native'
 import BulkDelete from './BulkDelete'
 import { useState, type ReactNode } from 'react'
 import { familyGroups, familyKey, householdName } from '../families'
@@ -15,7 +17,7 @@ export default function Guests() {
   const { data, t, lang, dispatch, userName, access } = useStore()
   const editable = access.guests === 'edit'
   const [editing, setEditing] = useState<Guest | null>(null)
-  const [adding,setAdding] = useState<'choose'|'family'|'single'|null>(null)
+  const [adding,setAdding] = useState<'choose'|'family'|'couple'|'single'|null>(null)
   const [filter, setFilter] = useState<GuestStatus | 'all'>('all')
   const [query, setQuery] = useState('')
   const search = query.trim().toLowerCase()
@@ -51,6 +53,11 @@ export default function Guests() {
           setEditing(null)
           setAdding(adding ? null : 'choose')
         }}>{adding?t('cancel'):'+ '+t('addGuest')}</button>}
+        {native && editable && !adding && !editing && <Ideas title={t('guests')}>{close=><div className="idea-actions">
+          <button className="btn" onClick={()=>{close();setAdding('family')}}>{de?'Familie mit Kindern':'Family with children'}</button>
+          <button className="btn" onClick={()=>{close();setAdding('single')}}>{de?'Einzelperson':'Individual guest'}</button>
+          <button className="btn" onClick={()=>{close();setAdding('couple')}}>{de?'Gast mit Begleitung':'Guest with a plus-one'}</button>
+        </div>}</Ideas>}
       </div>
 
       {editable && adding==='choose' && <div className="party-choices">
@@ -59,7 +66,7 @@ export default function Guests() {
       </div>}
       <datalist id="families">{families.map(([g])=><option key={g.id} value={g.family} />)}</datalist>
       {editable && adding==='family' && <FamilyForm onDone={()=>{setAdding(null);setFilter('all');setQuery('')}} />}
-      {editable && (adding==='single' || editing) && <GuestForm
+      {editable && (adding==='couple' || adding==='single' || editing) && <GuestForm couple={adding==='couple'}
         key={editing?.id ?? 'new'} original={editing ?? undefined}
         onDone={saved=>{
           setEditing(null)
@@ -147,7 +154,7 @@ export default function Guests() {
   )
 }
 
-function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boolean) => void }) {
+function GuestForm({ original, onDone, couple }: { couple?:boolean; original?: Guest; onDone: (saved: boolean) => void }) {
   const { t, lang, data, dispatch, userName, access } = useStore()
   const tables = data.seatingTables ?? []
   const current = original && data.guests.find(g => g.id === original.id)
@@ -159,7 +166,7 @@ function GuestForm({ original, onDone }: { original?: Guest; onDone: (saved: boo
   const [meal, setMeal] = useState(original?.meal ?? '')
   const [notes, setNotes] = useState(original?.notes ?? '')
   const [status, setStatus] = useState<GuestStatus>(original?.status ?? 'invited')
-  const [extra, setExtra] = useState(String(original?.plusOne ?? 0))
+  const [extra, setExtra] = useState(String(original?.plusOne ?? (couple?1:0)))
   const plusOne = Number(extra)
   const sizes = partySizes(data.guests)
   if (original) sizes.set(original.id, 0)

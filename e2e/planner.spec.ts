@@ -29,6 +29,7 @@ test('plan, schedule, pay, seat a party and reopen offline', async ({ page, cont
   await button('Create chapter').click()
   await expect(button('Set the RSVP deadline')).toBeVisible()
   await button('Cancel').click()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveCount(0)
   await button('Choose a chapter').click()
   await page.getByLabel('New chapter').fill('Sangeet')
   await button('Create chapter').click()

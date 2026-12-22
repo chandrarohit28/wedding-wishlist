@@ -1,3 +1,4 @@
+import { native } from '../native'
 import BulkDelete from './BulkDelete'
 import { useSort } from './Sort'
 import { ChevronDown, Link2 } from 'lucide-react'
@@ -8,7 +9,7 @@ import { useStore } from '../store'
 import type { Payment, PaymentStatus } from '../types'
 import { fmtDate, isOverdue } from '../time'
 import { formatMoney } from '../money'
-import { byDeadline, parseMoney, paymentPaid, paymentRemaining, paymentStatusOf, paymentTotals, recordAdvance } from '../planning'
+import { byDeadline, withTransaction, parseMoney, paymentPaid, paymentRemaining, paymentStatusOf, paymentTotals, recordAdvance } from '../planning'
 import './planning.css'
 
 function usePayments() {
@@ -26,8 +27,17 @@ function overdue(p: Payment) {
   return paymentStatusOf(p) !== 'paid' && isOverdue(p.dueDate)
 }
 
-export default function Payments() {
+function today() {
+  const d=new Date()
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
+}
+
+type VendorLink = {openVendor?:(id:string)=>void}
+
+export default function Payments({openVendor}:VendorLink) {
+  const [initialGroup,setInitialGroup]=useState('')
   const { data, t, de, money, statusLabel, access, dispatch } = usePayments()
+  const [showFilters,setShowFilters]=useState(!native)
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'overdue' | PaymentStatus>('all')
@@ -38,11 +48,18 @@ export default function Payments() {
     due:[t('dueDate'),p=>p.dueDate],
     remaining:[t('remaining'),p=>p.amount == null ? undefined : paymentRemaining(p)],
   },'smart',(a,b)=>Number(paymentStatusOf(a)==='paid')-Number(paymentStatusOf(b)==='paid') || byDeadline(a,b))
-  const matches = data.payments.filter(p => [p.name, data.vendors?.find(v=>v.id===p.vendorId)?.name ?? p.vendor, p.notes]
+  const matches = data.payments.filter(p => [p.name, p.group, data.vendors?.find(v=>v.id===p.vendorId)?.name ?? p.vendor, p.notes]
     .some(field => field?.toLowerCase().includes(query.trim().toLowerCase())))
   const rows = matches.filter(p => filter === 'all' || (filter === 'overdue' ? overdue(p) : paymentStatusOf(p) === filter))
     .sort(sort.compare)
   const budget = data.settings.totalBudget
+
+  const groups=new Map<string,Payment[]>()
+  for (const p of rows) {
+    const key=p.group ?? ''
+    if(!groups.has(key)) groups.set(key,[])
+    groups.get(key)!.push(p)
+  }
 
   function clearFilters() {
     setQuery('')
@@ -53,12 +70,26 @@ export default function Payments() {
     <div className="view payments-view">
       <div className="view-head">
         <h2 className="view-title">{t('payments')}</h2>
-        {access.payments === 'edit' && <button className="btn primary" onClick={() => setAdding(!adding)}>
-          {adding ? t('cancel') : '+ ' + t('addPayment')}
+        {access.payments === 'edit' && <button className="btn primary" onClick={() => {setInitialGroup('');setAdding(!adding)}}>
+          {adding ? t('cancel') : '+ ' + (native ? de?'Posten':'Item' : t('addPayment'))}
         </button>}
       </div>
       {access.payments === 'edit' && !adding && <Templates payments onAdded={clearFilters} />}
-      <div className="card pay-summary">
+      {native && !adding && <section className="budget-head">
+        <span>{budget==null ? (de?'Geplante Kosten':'Planned costs') : t('totalBudget')}</span>
+        <strong>{money(budget ?? total)}</strong>
+        {budget!=null && <>
+          <progress value={total} max={Math.max(budget,total,1)} aria-label={t('total')}/>
+          <span>{de?'Geplant':'Committed'} · {money(total)}</span>
+          <span className={total>budget?'plan-warning':''}>{total>budget ? (de?'Über Budget':'Over budget') : (de?'Verfügbar':'Available')} · {money(Math.abs(budget-total))}</span>
+        </>}
+        <div className="budget-split">
+          <span>{t('paidAmount')}<b>{money(paid)}</b></span>
+          <span>{t('remaining')}<b>{money(remaining)}</b></span>
+        </div>
+        {!!unknown && <small>{unknown} {de?'ohne Preis · nur Anzahlungen enthalten':'unpriced · only deposits included'}</small>}
+      </section>}
+      {!native && <div className="card pay-summary">
         <div className="ps-cell">
           <div className="ps-label">{t('total')}</div>
           <div className="ps-value">{money(total)}</div>
@@ -78,10 +109,13 @@ export default function Payments() {
         {unknown > 0 && <div className="plan-warning">
           {de ? 'Unbekannte Kosten (nur Anzahlungen eingerechnet)' : 'Unpriced items (only payments made are included)'} · {unknown}
         </div>}
-      </div>
+      </div>}
 
-      {access.payments === 'edit' && adding && <PaymentForm onDone={saved => { setAdding(false); if (saved) clearFilters() }} />}
-      {data.payments.length > 0 && <div className="filter-bar">
+      {access.payments === 'edit' && adding && <PaymentForm key={initialGroup} initialGroup={initialGroup} onDone={saved => { setAdding(false); if (saved) clearFilters() }} />}
+      {native && !adding && !!data.payments.length && <button className="task-options" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}>
+        {de?'Suche und Filter':'Search & filters'} · {labels[filter]} {query}<ChevronDown size={18}/>
+      </button>}
+      {showFilters && data.payments.length > 0 && <div className="filter-bar">
         <input type="search" className="search" aria-label={t('search')} placeholder={t('search')}
           value={query} onChange={e => setQuery(e.target.value)} />
         <div className="chips">
@@ -93,35 +127,54 @@ export default function Payments() {
           ))}
         </div>
       </div>}
-      {!!data.payments.length && sort.toolbar(access.payments==='edit' && !adding && <BulkDelete title={t('payments')}
+      {showFilters && !!data.payments.length && sort.toolbar(access.payments==='edit' && !adding && <BulkDelete title={t('payments')}
         rows={rows.map(p=>({id:p.id,name:p.name,detail:(p.amount==null?'':money(p.amount)+' · ')+statusLabel[paymentStatusOf(p)]}))}
         remove={ids=>dispatch({type:'bulkDelete',section:'payments',ids})}/>)}
       <div className="payment-list">
         {rows.length === 0 && <div className="empty">
           {t('noItems')} {data.payments.length > 0 && <button className="btn" onClick={clearFilters}>{t('all')}</button>}
         </div>}
-        {rows.map(p => <PaymentRow key={p.id} p={p} />)}
+        {native ? [...groups].map(([group,items])=>{
+          const sums=paymentTotals(items)
+          return <section className="budget-group" key={group}>
+            <header><h3>{group || (de?'Weitere Kosten':'Other costs')}</h3>
+              {!adding && access.payments==='edit' && <button className="btn sm" onClick={()=>{
+                setInitialGroup(group);setAdding(true);window.scrollTo(0,0)
+              }}>+ {de?'Posten':'Item'}</button>}</header>
+            <small>{items.length} · {t('paidAmount')} {money(sums.paid)} · {t('remaining')} {money(sums.remaining)}
+              {!!sums.unknown && ' · '+sums.unknown+(de?' ohne Preis':' unpriced')}</small>
+            {items.map(p=><PaymentRow key={p.id} p={p} openVendor={openVendor}/>)}
+          </section>
+        }) : rows.map(p => <PaymentRow key={p.id} p={p} />)}
       </div>
     </div>
   )
 }
 
-function PaymentRow({ p }: { p: Payment }) {
+function PaymentRow({ p,openVendor }: { p: Payment } & VendorLink) {
   const { t, lang, dispatch, userName, money, de, statusLabel, access, data } = usePayments()
-  const linked=data.vendors?.find(v=>v.id===p.vendorId)
+  const linked=data.vendors?.find(v=>v.id===p.vendorId) ??
+    (native && !p.vendorId && p.vendor ? data.vendors?.find(v=>v.name.trim().toLowerCase()===p.vendor!.trim().toLowerCase()) : undefined)
+  const [paidOn,setPaidOn]=useState(today)
+  const vendorButton=linked && openVendor && access.vendors!=='none' &&
+    <button className="vendor-jump" onClick={e=>{e.preventDefault();e.stopPropagation();openVendor(linked.id)}}>
+      <Link2 size={14}/>{linked.name} ↗
+    </button>
   const vendorName=linked?.name ?? p.vendor
   const [advance, setAdvance] = useState('')
   const [editing, setEditing] = useState(false)
   const status = paymentStatusOf(p)
   const paid = paymentPaid(p)
   const remaining = paymentRemaining(p)
+  const undated=Math.round(paid*100)-(p.transactions ?? []).reduce((sum,x)=>sum+Math.round(x.amount*100),0)
   const progress=status==='paid' ? 100 : p.amount ? Math.min(100,paid/p.amount*100) : paid>0 ? undefined : 0
   const updated = recordAdvance(p, advance)
   const user = userName ?? '?'
   const canUndo = status === 'paid' && (p.amount == null || (p.paidAmount ?? 0) < p.amount)
 
   function update(payment: Payment) {
-    dispatch({ type: 'updatePayment', payment, user })
+    dispatch({ type: 'updatePayment', payment:native ? withTransaction(p,payment,paidOn) : payment, user })
+    setPaidOn(today())
     setAdvance('')
   }
 
@@ -129,7 +182,7 @@ function PaymentRow({ p }: { p: Payment }) {
     <details className={'pay ' + (status === 'paid' ? 'is-paid' : '')}>
       <summary className="pay-top">
         <span className="pay-name">{p.name}
-          {linked && <small className="linked-vendor"><Link2 size={13}/> {linked.name}</small>}
+          {vendorButton || (linked && <small className="linked-vendor"><Link2 size={13}/> {linked.name}</small>)}
         </span>
         <span className={'pay-badge ' + status}>{statusLabel[status]}</span>
         <strong>{p.amount == null ? (de?'Preis offen':'Price pending') : money(p.amount)}</strong>
@@ -140,7 +193,7 @@ function PaymentRow({ p }: { p: Payment }) {
         </span>
       </summary>
       {!linked && vendorName && <div className="pay-vendor">{vendorName}</div>}
-      {linked && <div className="pay-vendor">{linked.service} · {linked.name}</div>}
+      {linked && <div className="pay-vendor">{linked.service}{!vendorButton && ' · '+linked.name}</div>}
       {p.notes && <div className="pay-vendor">{p.notes}</div>}
       {p.dueDate && <div className={'pay-due-date ' + (overdue(p) ? 'plan-warning' : '')}>
         {overdue(p) ? t('overdueTasks') : t('dueDate')} · {fmtDate(p.dueDate, lang)}
@@ -149,23 +202,32 @@ function PaymentRow({ p }: { p: Payment }) {
         <span className="pay-paid">{money(paid)}</span>
         <span className="pay-due"> / {p.amount == null ? (de ? 'Preis offen' : 'Price pending') : money(p.amount)}</span>
       </div>
+      {native && undated!==0 && <div className="pay-break-row">
+        <span>{de?'Ohne Datum':'Undated balance'}</span><strong>{money(undated/100)}</strong>
+      </div>}
+      {native && p.transactions?.map((entry,i)=><div className="pay-break-row" key={i}>
+        <span>{fmtDate(entry.date,lang)}</span><strong>{money(entry.amount)}</strong>
+      </div>)}
       {editing && access.payments === 'edit' ? <PaymentForm p={p} onDone={() => setEditing(false)} /> : <>
         {p.amount != null && <div className="pay-break-row remaining">
           <span className="lbl">{t('remaining')}</span>
           <span className="val">{money(remaining)}</span>
         </div>}
         {access.payments === 'edit' && <div className="pay-actions">
-          {canUndo && <button className="btn sm" onClick={() => update({ ...p, status: p.paidAmount ? 'partial' : 'open' })}>
+          {native && (status!=='paid' || canUndo) && <label className="field">{de?'Zahlungsdatum':'Payment date'}
+            <input type="date" value={paidOn} onChange={e=>setPaidOn(e.target.value)}/>
+          </label>}
+          {canUndo && <button disabled={!!native && !paidOn} className="btn sm" onClick={() => update({ ...p, status: p.paidAmount ? 'partial' : 'open' })}>
             {de ? 'Zahlung rückgängig' : 'Undo settlement'} · {money(p.paidAmount ?? 0)}
           </button>}
           {status !== 'paid' && <>
-            {p.amount != null && !advance && <button className="btn sm" onClick={() => update({ ...p, status: 'paid' })}>
+            {p.amount != null && !advance && <button disabled={!!native && !paidOn} className="btn sm" onClick={() => update({ ...p, status: 'paid' })}>
               ✓ {t('paidStatus')} · {money(remaining)}
             </button>}
-            <form className="pay-record" onSubmit={e => { e.preventDefault(); if (updated) update(updated) }}>
+            <form className="pay-record" onSubmit={e => { e.preventDefault(); if (updated && (!native || paidOn)) update(updated) }}>
               <input className="record-input" inputMode="decimal" aria-label={t('recordAdvance') + ' · ' + p.name}
                 placeholder={'+ ' + t('advancePaid')} value={advance} onChange={e => setAdvance(e.target.value)} />
-              <button className="btn sm" disabled={!updated}>{t('recordAdvance')}</button>
+              <button className="btn sm" disabled={!updated || (!!native && !paidOn)}>{t('recordAdvance')}</button>
             </form>
           </>}
           <button className="btn sm" onClick={() => { setAdvance(''); setEditing(true) }}>{t('edit')}</button>
@@ -182,8 +244,10 @@ function PaymentRow({ p }: { p: Payment }) {
   )
 }
 
-function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => void }) {
+function PaymentForm({ p, initialGroup='', onDone }: { p?: Payment; initialGroup?:string; onDone: (saved: boolean) => void }) {
   const { t, dispatch, userName, currency, de, money, data, access } = usePayments()
+  const [group,setGroup]=useState(p?.group ?? initialGroup)
+  const [paidOn,setPaidOn]=useState(today)
   const [name, setName] = useState(p?.name ?? '')
   const [amount, setAmount] = useState(p?.amount == null ? '' : String(p.amount))
   const [paid, setPaid] = useState(p ? String(paymentPaid(p)) : '')
@@ -208,6 +272,8 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
     const payment: Payment = {
       id: p?.id ?? uid('pay'),
       name: name.trim(),
+      group:group.trim() || undefined,
+      transactions:p?.transactions,
       amount: total,
       paidAmount: unchanged ? p.paidAmount : deposit,
       status: unchanged ? paymentStatusOf(p) : total != null && total === deposit ? 'paid' : deposit ? 'partial' : 'open',
@@ -219,13 +285,17 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
       updatedAt: Date.now(),
       updatedBy: user,
     }
-    dispatch({ type: p ? 'updatePayment' : 'addPayment', user, payment })
+    dispatch({ type: p ? 'updatePayment' : 'addPayment', user, payment:native ? withTransaction(p,payment,paidOn) : payment })
     onDone(true)
   }
 
   return (
     <form className={p ? 'edit-form' : 'card form'} onSubmit={e => { e.preventDefault(); save() }}>
       <h3 className="form-title">{p ? t('edit') : t('addPayment')}</h3>
+      {native && <label className="field">{de?'Gruppe':'Group'}
+        <input list="expense-groups" placeholder={de?'z. B. Blumen':'e.g. Flowers'} value={group} onChange={e=>setGroup(e.target.value)}/>
+        <datalist id="expense-groups">{[...new Set(data.payments.map(x=>x.group).filter(Boolean))].map(g=><option key={g} value={g}/>)}</datalist>
+      </label>}
       <label className="field">
         <span>{t('title')}</span>
         <input required value={name} onChange={e => setName(e.target.value)} autoFocus />
@@ -240,6 +310,9 @@ function PaymentForm({ p, onDone }: { p?: Payment; onDone: (saved: boolean) => v
           <input inputMode="decimal" value={paid} onChange={e => setPaid(e.target.value)} />
         </label>
       </div>
+      {native && deposit!==(p?paymentPaid(p):0) && <label className="field">{de?'Zahlungsdatum':'Payment date'}
+        <input type="date" required value={paidOn} onChange={e=>setPaidOn(e.target.value)}/>
+      </label>}
       {invalid ? <div role="alert" className="plan-warning">
         {de ? 'Beträge ab 0 mit maximal zwei Nachkommastellen eingeben.' : 'Enter non-negative amounts with up to two decimals.'}
       </div> : overpaid ? <div role="alert" className="plan-warning">

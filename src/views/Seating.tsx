@@ -1,3 +1,5 @@
+import Ideas from './Ideas'
+import { native } from '../native'
 import BulkDelete from './BulkDelete'
 import Hall from './Hall'
 import GuestTree from './GuestTree'
@@ -225,6 +227,15 @@ export default function Seating() {
         {editable && <button className="btn primary" onClick={() => setEditing('new')}>
           + {t('addTable')}
         </button>}
+        {native && editable && !editing && <Ideas title={t('seating')}>{close=><div className="idea-actions">
+          {([['round',8,'Runder Tisch','Round table'],['rectangle',10,'Lange Tafel','Banquet table'],['oval',2,'Brauttisch','Sweetheart table']] as const).map(([shape,size,de,en])=>{
+            const label=lang==='de'?de:en
+            let i=1
+            while(tables.some(x=>x.name===label+' '+i)) i++
+            return <button key={shape} className="btn" onClick={()=>{close();createTable(label+' '+i,size,
+              {...standard,shape,width:shape==='rectangle'?2.4:1.6,depth:shape==='round'?1.6:1.2})}}>+ {label} · {size}</button>
+          })}
+        </div>}</Ideas>}
       </div>
 
       <div className="choices">
@@ -270,13 +281,13 @@ export default function Seating() {
         <div className="seat-toolbar">
           {pool.length > 0 && (
             <button className="btn sm" onClick={autoSeat} disabled={!autoCandidates.length}>
-              ✦ {t('autoArrange')}
+              {t('autoArrange')}
             </button>
           )}
           {/* import stays reachable even when everyone is seated — a new
               list typically brings new guests to seat */}
           {access.guests === 'edit' && <button className="btn sm" onClick={() => setImportOpen((v) => !v)}>
-            ⤓ {t('importList')}
+            {t('importList')}
           </button>}
         </div>
       </div>
@@ -798,7 +809,7 @@ function ImportList({
 
   return (
     <div className="card form seat-import">
-      <h3 className="form-title">⤓ {t('importList')}</h3>
+      <h3 className="form-title">{t('importList')}</h3>
       <p className="seat-import-hint">{t('importHint')}</p>
       <textarea
         className="seat-import-text"

@@ -1,8 +1,9 @@
+import { native } from './native'
 import { buildSeedData, starterTasks } from './seed'
 import type { AppData, Guest } from './types'
 
 export const demoEnabled = import.meta.env.VITE_DEMO !== 'false'
-export const demo = demoEnabled && typeof location !== 'undefined' && location.hash === '#demo'
+export const demo = demoEnabled && (native ? native.demo : typeof location !== 'undefined' && location.hash === '#demo')
 
 export function demoPlan(lang: 'en' | 'de'): AppData {
   const de = lang === 'de'
@@ -88,6 +89,10 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
         footprint:{shape:rectangular?'rectangle' as const:'round' as const,width:rectangular?3:2,depth:rectangular?1.3:2,angle:0}}
     }),
     payments: expenses.map(([name,amount,paidAmount],i)=>({...stamp,id:'p'+i,name,currency:'€',vendor:vendors[i]?.name,vendorId:vendors[i]?.id,
+      ...(native ? {
+        group:[0,1,5].includes(i) ? (de?'Feier':'Reception') : [2,4].includes(i) ? (de?'Musik & Fotos':'Music & photos') : 'Details',
+        transactions:paidAmount ? [{amount:paidAmount,date:new Date(Date.now()-(i+1)*86400000).toISOString().slice(0,10)}] : [],
+      } : {}),
       amount,paidAmount,status:amount===paidAmount?'paid':paidAmount?'partial':'open',
       dueDate:new Date(Date.parse(weddingDate)-(10+i*7)*86400000).toISOString().slice(0,10)})),
     activity:[{id:'sample',ts:Date.now(),user:'Alex',kind:'system',message:de?'Testplan erstellt':'Created demo wedding'}],

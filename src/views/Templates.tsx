@@ -1,3 +1,5 @@
+import Ideas from './Ideas'
+import { native } from '../native'
 import { useState } from 'react'
 import { starterTasks } from '../seed'
 import { uid } from '../seating'
@@ -18,6 +20,7 @@ const ideas = {
 }
 
 const expenses = [
+  ...(native ? [['Blumen|Flowers','Autoschmuck|Car flowers','Tischdekoration|Table decorations','Brautstrauß|Bridal bouquet','Ansteckblumen|Boutonnieres']] : []),
   ['Feier|Reception', 'Location|Venue hire', 'Catering|Catering', 'Hochzeitstorte|Wedding cake', 'Getränke|Drinks', 'Servicepersonal|Service staff'],
   ['Musik & Fotos|Music & photos', 'DJ|DJ', 'Fotograf & Kennenlern-Shooting|Photography & engagement shoot', 'Videografie|Videography', 'Liveband|Live band'],
   ['Details|Details', 'Blumen|Flowers', 'Dekoration|Decorations', 'Papeterie|Stationery', 'Eheringe|Wedding rings', 'Styling|Hair & makeup', 'Transport|Transport'],
@@ -45,12 +48,22 @@ export function taskSuggestions(chapter:CategoryId, lang:'en'|'de') {
   return options.map(pair=>pair.split('|')[lang==='de'?0:1])
 }
 
-export default function Templates({ payments = false, day, chapter, onAdded }: {
+interface TemplateProps {
   payments?: boolean
   chapter?: CategoryId | 'starter'
   day?: 'eve' | 'am-tag'
   onAdded?: () => void
-}) {
+}
+
+export default function Templates(props:TemplateProps) {
+  const {lang,t}=useStore()
+  if(!native) return <Options {...props}/>
+  const title=props.payments ? 'Budget' : props.day ? t('timeline') : props.chapter==='starter' ?
+    (lang==='de'?'Checkliste':'Starter checklist') : t('tasks')
+  return <Ideas title={title}>{close=><Options {...props} onAdded={()=>{close();props.onAdded?.()}}/>}</Ideas>
+}
+
+function Options({payments=false,day,chapter,onAdded}:TemplateProps) {
   const { data, userName, lang, dispatch, t } = useStore()
   const de = lang === 'de'
   const local = (pair: string) => pair.split('|')[de ? 0 : 1]
@@ -68,6 +81,9 @@ export default function Templates({ payments = false, day, chapter, onAdded }: {
       ...milestones.filter(m => m.category === group),
       ...taskSuggestions(group as CategoryId,lang).map(title => ({ title, category: group as CategoryId })),
     ]
+  if(native && !options.length && chapter && chapter!=='starter') {
+    for(const title of de?['Angebote vergleichen','Termin bestätigen','Details abstimmen']:['Compare quotes','Confirm the date','Review final details']) options.push({title,category:chapter})
+  }
   const exists = (item: Idea) => payments
     ? data.payments.some(p => p.name === item.title)
     : data.tasks.some(task => task.id === item.id || (task.category === item.category && task.title === item.title))
@@ -78,7 +94,7 @@ export default function Templates({ payments = false, day, chapter, onAdded }: {
     for (const item of chosen) {
       const meta = { updatedAt: Date.now(), updatedBy: user }
       if (payments) dispatch({ type: 'addPayment', user, payment: {
-        ...meta, id: uid('pay'), name: item.title, currency: data.settings.currency, status: 'open',
+        ...meta, id: uid('pay'), name: item.title, group:native ? local(expenses[Number(group)][0]) : undefined, currency: data.settings.currency, status: 'open',
       } })
       else dispatch({ type: 'addTask', user, task: {
         ...meta, id: item.id ?? uid('task'), category: item.category!, title: item.title,
@@ -89,7 +105,7 @@ export default function Templates({ payments = false, day, chapter, onAdded }: {
     onAdded?.()
   }
 
-  return <details className="card ideas" open={!!chapter || (payments && !data.payments.length)}>
+  return <details className="card ideas" open={!!native || !!chapter || (payments && !data.payments.length)}>
     <summary>{day || chapter ? (de ? 'Ideen' : 'Ideas') : (de ? 'Vorlagen entdecken' : 'Explore templates')}</summary>
     {payments && <div className="choices">
       {expenses.map(([name], i) => ({ id: String(i), name: local(name) }))

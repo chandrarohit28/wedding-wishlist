@@ -1,3 +1,4 @@
+import { native, sendNative } from './native'
 import { validOutline } from './floor'
 import { CATEGORIES, buildSeedData } from './seed'
 import { TASK_STATUSES, VENDOR_STAGES, type AppData, type Footprint, type SeatingTable, type Task } from './types'
@@ -175,9 +176,15 @@ export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup')
     check(!v.contract || new URL(v.contract).protocol==='https:')
   }
   for (const p of data.payments) {
-    fields(p, 'id name vendor vendorId amount paidAmount currency dueDate status notes updatedAt updatedBy')
+    fields(p, 'id name group transactions vendor vendorId amount paidAmount currency dueDate status notes updatedAt updatedBy')
     check(typeof p.name === 'string' && p.name.trim() && typeof p.currency === 'string' && p.currency.trim())
     check(['paid', 'partial', 'open'].includes(p.status) && money(p.amount) && money(p.paidAmount))
+    check(strings(p.group) && (p.transactions === undefined || Array.isArray(p.transactions)))
+    for (const entry of p.transactions ?? []) {
+      fields(entry,'amount date')
+      check(typeof entry.date === 'string' && !!entry.date && date(entry.date) &&
+        Number.isFinite(entry.amount) && money(Math.abs(entry.amount)))
+    }
     check(strings(p.vendor, p.vendorId, p.notes) && date(p.dueDate))
   }
   for (const g of data.guests ?? []) {
@@ -257,6 +264,7 @@ export function savePlan(expected: string | null, raw: string): StorageIssue {
 }
 
 export function downloadPlan(raw: string) {
+  if (native) return sendNative({type:'share',format:'json',text:raw})
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
   a.download = 'wedding-' + new Date().toISOString().slice(0, 10) + '.json'

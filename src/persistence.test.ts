@@ -119,3 +119,13 @@ describe('Planner storage', () => {
     expect(open.data.tasks[0].completedBy).toBeUndefined()
   })
 })
+
+it('preserves budget groups and dated transactions across backup and team submissions',()=>{
+  const item={id:'p',currency:'€',status:'partial',name:'Bouquet',group:'Flowers',amount:150,paidAmount:35,
+    updatedAt:1,updatedBy:'Sam',transactions:[{date:'2026-10-12',amount:35}]}
+  for(const mode of ['backup','submission'] as const){
+    const parse=(payment:unknown)=>parsePlan(JSON.stringify({...plan,payments:[payment]}),mode)
+    expect(parse(item).payments[0]).toEqual(item)
+    expect(()=>parse({...item,transactions:[{date:'2026-02-30',amount:1}]})).toThrow()
+  }
+})

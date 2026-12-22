@@ -1,3 +1,4 @@
+import { native } from '../native'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, CalendarPlus, CheckSquare, Users, Wallet } from 'lucide-react'
 import { useStore } from '../store'
@@ -29,7 +30,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
   const { tasks, settings, guests } = data
   const done = tasks.filter(x => x.status === 'done').length
   const pct = tasks.length ? Math.round(tasks.reduce((s, x) => s + STATUS_PROGRESS[x.status], 0) * 100 / tasks.length) : 0
-  const { total, remaining, unknown } = paymentTotals(data.payments)
+  const { total, remaining, paid, unknown } = paymentTotals(data.payments)
   const money = (n: number) => formatMoney(n, settings.currency, lang)
   const budget = settings.totalBudget
   const confirmed = guests.filter(g => g.status === 'confirmed')
@@ -38,7 +39,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
   const unseated = confirmed.filter(g => !seated.has(g.id)).reduce((n, g) => n + partySize(g), 0)
   const pending = guests.filter(g => g.status === 'pending' || g.status === 'invited').reduce((n, g) => n + partySize(g), 0)
   const agenda = deadlines(data)
-
+  const limit = 6
   return <div className="view overview">
     <Countdown edit={edit} />
     <div className="metrics ledger">
@@ -49,8 +50,9 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
         {done} {t('of')} {tasks.length} {t('done')}
       </button>}
       {access.payments !== 'none' ? <button onClick={() => navigate('payments')}>
-        <span><Wallet />{de ? 'Geplante Kosten' : 'Planned costs'}<ArrowUpRight /></span>
-        <strong>{money(total)}</strong>
+        <span><Wallet />{native ? 'Budget' : de ? 'Geplante Kosten' : 'Planned costs'}<ArrowUpRight /></span>
+        <strong>{money(native ? budget ?? total : total)}</strong>
+        {native && <div>{t('paidAmount')} · {money(paid)}</div>}
         {budget != null && <div className={total > budget ? 'overdue-text' : ''}>
           {money(Math.abs(budget - total))} {total > budget ? (de ? 'über Budget' : 'over budget') : (de ? 'im Budget übrig' : 'left in budget')}
         </div>}
@@ -66,12 +68,15 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
     {access.seating !== 'none' && !!unseated && <button className="seat-link" onClick={() => navigate('seating')}>
       {unseated} {de ? 'bestätigte Plätze noch zuweisen' : 'confirmed seats to assign'} <ArrowUpRight size={17} />
     </button>}
-    <div className="overview-lists">
+    {native && (agenda.length>0 || settings.weddingDate) && <button className="export-calendar" onClick={()=>downloadCalendar(data,lang)}>
+      <CalendarPlus size={18}/>{de?'Kalender exportieren':'Export calendar'}
+    </button>}
+    {!native && <div className="overview-lists">
       <section>
-        <h3>{de ? 'Nächste Fristen' : 'Deadlines'}</h3>
+        <h3>{(de ? 'Nächste Fristen' : 'Deadlines')}</h3>
         <div className="card">
           {!agenda.length && <p>{de ? 'Hier erscheinen offene Aufgaben und Zahlungen mit Datum.' : 'Add due dates to tasks and payments to see them here.'}</p>}
-          {agenda.slice(0, expanded ? agenda.length : 6).map(e =>
+          {agenda.slice(0, expanded ? agenda.length : limit).map(e =>
             <button key={e.id} className="deadline" onClick={() => e.category ? onOpenCategory(e.category) : navigate('payments')}>
               {e.category ? <CheckSquare size={17} /> : <Wallet size={17} />}
               <span>{e.title}</span>
@@ -79,7 +84,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
                 {isOverdue(e.date) && <>{t('overdue')}<br /></>}{fmtDate(e.date, lang)}
               </small>
             </button>)}
-          {agenda.length > 6 && <button className="btn sm" onClick={() => setExpanded(!expanded)}>
+          {agenda.length > limit && <button className="btn sm" onClick={() => setExpanded(!expanded)}>
             {expanded ? (de ? 'Weniger' : 'Show less') : (de ? 'Alle anzeigen' : 'Show all') + ' (' + agenda.length + ')'}
           </button>}
           {(agenda.length > 0 || settings.weddingDate) && <button className="export-calendar" onClick={() => downloadCalendar(data, lang)}>
@@ -88,7 +93,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
         </div>
       </section>
       {access.tasks !== 'none' && <section>
-        <h3>{de ? 'Kapitel' : 'Chapters'}</h3>
+        <h3>{(de ? 'Kapitel' : 'Chapters')}</h3>
         {access.tasks === 'edit' && !tasks.length && <div className="card">
           <p>{de ? 'Beginnt mit einer Checkliste oder eigenen Aufgaben.' : 'Start with a checklist or add your own tasks.'}</p>
           <button className="btn sm primary" onClick={() => navigate('tasks')}>{de ? 'Kapitel wählen' : 'Choose a chapter'}</button>
@@ -105,6 +110,6 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
           })}
         </div>
       </section>}
-    </div>
+    </div>}
   </div>
 }
