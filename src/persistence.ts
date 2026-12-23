@@ -3,7 +3,19 @@ import { validOutline } from './floor'
 import { CATEGORIES, buildSeedData } from './seed'
 import { TASK_STATUSES, VENDOR_STAGES, type AppData, type Footprint, type SeatingTable, type Task } from './types'
 
-export const DATA_KEY = 'wedding-data-v1'
+export const defaultSpace='wedding-data-v1'
+export const spacePrefix=defaultSpace+':'
+export const activeSpace='wishlist-current-space'
+// Capture once per document so switching spaces never redirects a different tab's pending writes.
+function currentSpace(){
+  if(typeof window==='undefined') return defaultSpace
+  try {
+    const key=localStorage.getItem(activeSpace)
+    if(key?.startsWith(spacePrefix) && localStorage.getItem(key)!==null) return key
+  } catch { /* loadPlan handles unavailable storage */ }
+  return defaultSpace
+}
+export const DATA_KEY = currentSpace()
 export const NAME_KEY = 'wedding-user-name'
 function migrate(data: AppData): AppData {
   // Older saved versions may lack guests/settings (e.g. pre-v2 schema).

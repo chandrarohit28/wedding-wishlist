@@ -40,7 +40,7 @@ Before release, check drawer and shortcut selection and safe areas on iPhone and
 
 ## Screen review
 
-The app supports Château, Rose, Garden, Orange and Pink. Transitions respect reduced motion.
+The app supports Château, Rose, Garden and Orange & Pink. Transitions respect reduced motion.
 
 | Screen | Flag and change |
 | --- | --- |

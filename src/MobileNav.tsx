@@ -1,6 +1,6 @@
 import {native, sendNative} from './native'
 import { useEffect, useRef, useState } from 'react'
-import { Menu, CircleUserRound, X, SlidersHorizontal, type LucideIcon } from 'lucide-react'
+import { Folders, Menu, CircleUserRound, X, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import type { Tab } from './App'
 import { useStore } from './store'
 
@@ -14,8 +14,8 @@ function saved():Tab[] {
   return defaults
 }
 
-export default function MobileNav({icons,current,visible,navigate,profile}:{
-  profile:()=>void; icons:Record<Tab,LucideIcon>,current:Tab,visible:(id:Tab)=>boolean,navigate:(id:Tab)=>void
+export default function MobileNav({icons,current,visible,navigate,profile,spaces}:{
+  spaces?:(()=>void);profile:()=>void; icons:Record<Tab,LucideIcon>,current:Tab,visible:(id:Tab)=>boolean,navigate:(id:Tab)=>void
 }) {
   const {lang,t}=useStore()
   const de=lang==='de'
@@ -83,6 +83,7 @@ export default function MobileNav({icons,current,visible,navigate,profile}:{
       onClose={()=>setEditing(false)} onClick={e=>{if(e.clientX>e.currentTarget.getBoundingClientRect().right) drawer.current?.close()}}>
       <header><strong>WishList</strong><button aria-label={de?'Schließen':'Close'} onClick={()=>drawer.current?.close()}><X/></button></header>
       <nav>{all.map(id=>link(id))}</nav>
+      {spaces && <button onClick={()=>{drawer.current?.close();spaces()}}><Folders size={20}/>{de?'Hochzeitsteam':'Wedding team'}</button>}
       <button onClick={()=>{drawer.current?.close();profile()}}><CircleUserRound size={20}/>{de?'Profil & Richtlinien':'Profile & policies'}</button>
       <button aria-expanded={editing} onClick={()=>setEditing(!editing)}><SlidersHorizontal size={19}/>{de?'Favoriten ändern':'Customize shortcuts'}</button>
       {editing && slots.map((id,i)=><label key={i}>{i+1}

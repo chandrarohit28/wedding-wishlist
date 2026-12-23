@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, extname, resolve } from 'node:path'
 import { homedir } from 'node:os'
-import { adminAccess, parseAccess, type Member } from '../src/access'
+import { adminAccess, parseAccess, helperLimit, weddingRole, type WeddingRole, type Member } from '../src/access'
 import { parsePlan } from '../src/persistence'
 import { mergePlan, projectPlan } from './permissions'
 
@@ -25,6 +25,9 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS members(
     id TEXT PRIMARY KEY, wedding TEXT NOT NULL REFERENCES weddings(id), name TEXT NOT NULL,
     rights TEXT NOT NULL, login TEXT UNIQUE, password TEXT, invitation TEXT UNIQUE, expires INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS member_roles(
+    member TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE, role TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS roster ON members(wedding);
   CREATE TABLE IF NOT EXISTS sessions(
@@ -47,7 +50,7 @@ const cookie = secure ? '__Host-wishlist' : 'wishlist'
 const cookieHeader = (token: string) => cookie + '=' + token + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' +
   (token ? 30 * 86400 : 0) + (secure ? '; Secure' : '')
 
-type Row = { id: string; name: string; wedding: string; rights: string; expires: number | null }
+type Row = { role?: WeddingRole; id: string; name: string; wedding: string; rights: string; expires: number | null }
 type Current = Row & { revision: number; plan: string }
 function identity(row: Row): Member {
   const rights=JSON.parse(row.rights)
@@ -61,9 +64,9 @@ function current(session: string) {
 }
 function snapshot(row: Current) {
   const member = identity(row)
-  const roster = db.prepare('SELECT id,name,rights,expires FROM members WHERE wedding=? ORDER BY rowid').all(row.wedding) as Row[]
+  const roster = db.prepare('SELECT m.id,m.name,m.rights,m.expires,r.role FROM members m LEFT JOIN member_roles r ON r.member=m.id WHERE m.wedding=? ORDER BY m.rowid').all(row.wedding) as Row[]
   const members = member.access.admin
-    ? roster.map(r => ({ ...identity(r), expires: r.expires ?? undefined }))
+    ? roster.map(r => ({ ...identity(r), role:r.role ?? undefined, expires: r.expires ?? undefined }))
     : member.access.tasks === 'edit' ? roster.filter(r => !r.expires || r.expires > Date.now()).map(r => ({id:r.id,name:r.name})) : []
   return { member, members, revision: row.revision, data: projectPlan(JSON.parse(row.plan), member) }
 }
@@ -101,6 +104,10 @@ function nameOf(value: unknown) {
   check(typeof value === 'string' && value.trim() && value.length <= 30)
   return value.trim()
 }
+function setRole(member:string,value:unknown) {
+  db.prepare('INSERT OR REPLACE INTO member_roles VALUES(?,?)').run(member,weddingRole(value))
+}
+
 async function authenticate(route: string, body: Body, ip: string, res: ServerResponse, old: string) {
   throttle(ip)
   check(typeof body.login === 'string' && /^[a-z0-9._-]{3,48}$/i.test(body.login))
@@ -127,6 +134,7 @@ async function authenticate(route: string, body: Body, ip: string, res: ServerRe
         db.prepare('INSERT INTO weddings(id,plan) VALUES(?,?)').run(wedding, JSON.stringify(plan))
         db.prepare('INSERT INTO members(id,wedding,name,rights,login,password) VALUES(?,?,?,?,?,?)')
           .run(member, wedding, nameOf(body.name), JSON.stringify(adminAccess), login, password)
+        if(body.role) setRole(member,body.role)
       } else {
         check(typeof body.token === 'string')
         const invite = db.prepare('SELECT id,wedding FROM members WHERE invitation=? AND expires>?')
@@ -188,9 +196,15 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     } else {
       check(identity(row).access.admin, 403)
       if (route === 'invite') {
+        // Reserve a place for each unexpired invitation within this write transaction.
+        const count=db.prepare('SELECT count(*) AS n FROM members WHERE wedding=? AND id<>? AND (expires IS NULL OR expires>?)')
+          .get(row.wedding,row.id,Date.now())
+        check(count && Number(count.n)<helperLimit,422)
+        const invited=randomUUID()
         token = secret()
         db.prepare('INSERT INTO members(id,wedding,name,rights,invitation,expires) VALUES(?,?,?,?,?,?)')
-          .run(randomUUID(),row.wedding,nameOf(body.name),JSON.stringify(parseAccess(body.access)),digest(token),Date.now()+7*day)
+          .run(invited,row.wedding,nameOf(body.name),JSON.stringify(parseAccess(body.access)),digest(token),Date.now()+7*day)
+        setRole(invited,body.role ?? 'friend')
       } else {
         check(typeof body.id === 'string' && body.id !== row.id)
         const target = db.prepare('SELECT * FROM members WHERE wedding=? AND id=?').get(row.wedding,body.id) as Row | undefined
@@ -209,6 +223,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
           db.prepare('UPDATE weddings SET plan=? WHERE id=?').run(JSON.stringify(plan), row.wedding)
           db.prepare('DELETE FROM members WHERE id=?').run(body.id)
         } else if (route === 'rights') {
+          if(body.role) setRole(target.id,body.role)
           db.prepare('UPDATE members SET rights=? WHERE id=?').run(JSON.stringify(parseAccess(body.access)),body.id)
         } else throw new Problem(404)
       }

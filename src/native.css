@@ -137,16 +137,6 @@
   .native .app dialog.section-drawer[open] {animation:enter-menu 340ms cubic-bezier(.22,.74,.28,1)}
   .native .quick-nav button {transition:background-color .25s,color .25s}
 }
-.native[data-theme=orange] {
-  --bg:#fff6ec;--card:#fffdfa;--accent:#a53e08;--accent-deep:#792908;--accent-soft:#ffe1c1;
-  --line:#efd4ba;--pink:#b34c09;--grad:linear-gradient(110deg,#b64309,#f69335);
-}
-.native[data-theme=pink] {
-  --bg:#fff5fa;--card:#fffcfe;--ink:#421d35;--ink-2:#71435d;--accent:#a02164;
-  --accent-deep:#761448;--accent-soft:#ffdeee;--line:#f1d0e0;--pink:#b4256a;
-  --grad:linear-gradient(110deg,#ac2366,#f282b3);
-}
-
 .native .budget-head {background:var(--accent-soft);padding:20px;display:grid;gap:8px;border-radius:20px;margin-block:14px}
 .native .budget-head strong {font:32px Georgia;overflow-wrap:anywhere}
 .native .budget-head progress {width:100%;height:8px;accent-color:var(--accent)}
@@ -172,7 +162,6 @@
 .native .budget-group .pay-actions .field input {max-width:100%}
 .native .payment-list {min-width:0}
 .native .task-options span {overflow-wrap:anywhere}
-.native[data-theme=orange],.native[data-theme=pink] {--rail:var(--accent-deep);--paper:var(--card)}
 
 
 .native .quick-nav[hidden] {display:none}

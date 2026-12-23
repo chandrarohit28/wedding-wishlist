@@ -114,7 +114,7 @@ export default function App() {
           {lang === 'de' ? 'EN' : 'DE'}
         </button>
         {busy && <span role="status" className="saving">…</span>}
-        {!joining && (!native || native.online) && (userName
+        {!joining && (!native || native.online || (userName && !demo)) && (userName
           ? <button className="lang-switch team" onClick={() => open('team')} title={memberId ? (de ? 'Geteilter Plan' : 'Shared workspace') : (de ? 'Lokaler Plan' : 'Local plan')}>
             {memberId && <Cloud size={15} aria-hidden />}{team}</button>
           : <button className="lang-switch" onClick={() => open('login')}>{de ? 'Anmelden' : 'Sign in'}</button>)}
@@ -142,7 +142,7 @@ export default function App() {
           </button>
         })}
       </nav>}
-      {native && <MobileNav profile={()=>open('profile')} icons={icons} current={tab} visible={visible} navigate={navigate}/>}
+      {native && <MobileNav spaces={demo?undefined:()=>open('team')} profile={()=>open('profile')} icons={icons} current={tab} visible={visible} navigate={navigate}/>}
       <main className="content" key={tab}>
         {tab === 'dashboard' && <Dashboard navigate={navigate} edit={() => open('plan')}
           onOpenCategory={category => navigate('tasks',category)} />}

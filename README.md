@@ -10,7 +10,7 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open http://127.0.0.1:
 
 1. Set up a local plan. Choose **Team → Create shared workspace**. Pick a unique username and password. This copies the entire plan and history to the server. Your original browser copy remains separate. Use the cloud icon next to Team to recognize a shared session.
 2. As admin, open **Team → Invite someone**. Give the person a display name and choose permissions. Copy the invitation while it is visible. Share it directly with the intended person. Anyone who gets it first can claim the membership. Unclaimed links expire after seven days.
-3. The recipient opens the link and creates their own login for this wedding. Each login belongs to one workspace. Returning members can sign in from the welcome screen or from Team on a device with a local plan.
+3. The recipient opens the link and creates their own login for this wedding. Each login belongs to one wedding. The admin can invite up to five others. Unexpired invitations reserve a place. Returning members can sign in from the welcome screen or from Team on a device with a local plan.
 4. In a task, use **Team member** to assign someone, even before they accept. A typed name does not grant access. Under **Team → Permissions**, change access or revoke it. Revoking removes sessions and releases assignments. Invite the person again to issue a fresh link.
 5. The admin can enable **Show Activity in navigation** in Settings. This is a per-browser preference. Activity is never returned to other members.
 
@@ -25,7 +25,7 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open http://127.0.0.1:
 | Seating | Hidden, view or edit. Requires guest visibility |
 | Activity, invitations, backup | Admin only |
 
-New invitations default to viewing assigned tasks only. All members see the couple, date, venue and currency. Keep sensitive information out of fields shared with other people. In particular, hiding the budget does not hide amounts in visible payments or task notes.
+New invitations allow updates to assigned task status and notes only. Wedding roles are labels and never grant rights. The admin can use the Tasks & vendors preset or grant section access individually. All members see the couple, date, venue and currency. Keep sensitive information out of fields shared with other people. In particular, hiding the budget does not hide amounts in visible payments or task notes.
 
 ### Plan
 
@@ -58,7 +58,7 @@ For remote invitations, configure an HTTPS reverse proxy forwarding the whole or
 
 Shared plans require connectivity, poll every five seconds and check revisions before writing. Simultaneous edits can conflict. Reload and reapply rejected changes. Permissions are checked on each server request. Revocation cannot recall copies already seen or exported. Shared data is held in memory in the browser. Sessions last up to 30 days. Sign out via Team on shared devices. Signing out can reveal a separate local plan in the same browser.
 
-Local plans use localStorage and work offline after the service worker finishes installing. Anyone with the same browser profile and origin shares one local plan. Edit in one tab. Clearing site data or losing the device can lose the plan. Export JSON backups from Settings locally or Team as a shared admin. Restoring is local only. A JSON backup contains the plan, without login credentials or membership grants. Reassign tasks after restoring to a new workspace.
+A local wedding can have up to five planned helpers on this device. Their roles do not grant remote access. Sharing copies the active plan only. Invite members and reassign tasks in the shared space. Local plans use localStorage and work offline after the service worker finishes installing. Anyone with the same browser profile and origin shares one local plan. Edit in one tab. Clearing site data or losing the device can lose the plan. Export JSON backups from Settings locally or Team as a shared admin. Restoring is local only. A JSON backup contains the plan, without login credentials or membership grants. Reassign tasks after restoring to a new workspace.
 
 ## Verification
 

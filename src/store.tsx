@@ -1,8 +1,8 @@
 import { native, reloadPlanner } from './native'
-import { partySizes, reconcileSeats } from './seating'
+import { uid, partySizes, reconcileSeats } from './seating'
 import { buildSeedData } from './seed'
 import { demo, demoPlan } from './demo'
-import { adminAccess, type Access } from './access'
+import { adminAccess, helperLimit, type Access } from './access'
 import { ApiError, request, type Person, type Snapshot } from './workspace'
 import {
   createContext,
@@ -282,6 +282,14 @@ function LocalStore({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initial.data, loadInitial)
   const [issue, setIssue] = useState(initial.issue)
   const previous = useRef(initial.raw)
+  const rosterKey='wishlist-team:'+DATA_KEY
+  const [roster,setRoster]=useState<Person[]>(()=>{
+    if(demo) return []
+    try {
+      const value=JSON.parse(localStorage.getItem(rosterKey) || '[]')
+      return Array.isArray(value)?value:[]
+    } catch {return []}
+  })
 
   useEffect(() => {
     if (demo) return
@@ -322,8 +330,21 @@ function LocalStore({ children }: { children: ReactNode }) {
   )
 
   const store: Store = {
-    access: adminAccess, memberId: null, members: [], busy: false,
-    manage: async () => undefined,
+    access: adminAccess, memberId: null, members: roster, busy: false,
+    manage: async (route,args) => {
+      if(demo) throw new Error('Local team unavailable')
+      if(route==='invite' && roster.length>=helperLimit) throw new ApiError(422)
+      const person=args as Person
+      const next=route==='invite' ? [...roster,{...person,id:uid('member')}]
+        : route==='remove' ? roster.filter(m=>m.id!==person.id)
+        : roster.map(m=>m.id===person.id?{...m,...person}:m)
+      localStorage.setItem(rosterKey,JSON.stringify(next))
+      setRoster(next)
+      if(route==='remove') for(const task of state.data.tasks){
+        if(task.assigneeId===person.id) dispatch({type:'updateTask',task:{...task,assignee:undefined,assigneeId:undefined},user:state.userName ?? ''})
+      }
+      return undefined
+    },
     data: state.data,
     lang: state.lang,
     userName: state.userName,

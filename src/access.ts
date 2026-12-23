@@ -33,3 +33,15 @@ export function parseAccess(raw: unknown): Access {
       (seating !== 'none' && guests === 'none')) throw new Error('Invalid access')
   return { admin, tasks, payments, vendors, budget, guests, seating }
 }
+
+export const helperLimit = 5
+export const roles = {
+  bride: ['Braut','Bride'], groom: ['Bräutigam','Groom'],
+  witness: ['Trauzeuge / Trauzeugin','Best man / woman'],
+  friend: ['Freund / Freundin','Friend'], planner: ['Hochzeitsplanung','Wedding planner'],
+} as const
+export type WeddingRole = keyof typeof roles
+export function weddingRole(raw:unknown):WeddingRole {
+  if(typeof raw!=='string' || !Object.prototype.hasOwnProperty.call(roles,raw)) throw Error('Invalid wedding role')
+  return raw as WeddingRole
+}
