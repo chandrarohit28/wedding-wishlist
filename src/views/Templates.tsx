@@ -1,7 +1,7 @@
 import Ideas from './Ideas'
 import { native } from '../native'
 import { useState } from 'react'
-import { starterTasks } from '../seed'
+import { categoriesFor, starterTasks } from '../seed'
 import { uid } from '../seating'
 import { useStore } from '../store'
 import type { CategoryId } from '../types'
@@ -56,19 +56,37 @@ interface TemplateProps {
 }
 
 export default function Templates(props:TemplateProps) {
-  const {lang,t}=useStore()
+  const {t}=useStore()
   if(!native) return <Options {...props}/>
-  const title=props.payments ? 'Budget' : props.day ? t('timeline') : props.chapter==='starter' ?
-    (lang==='de'?'Checkliste':'Starter checklist') : t('tasks')
+  const title=props.payments ? 'Budget' : props.day ? t('timeline') : t('tasks')
   return <Ideas title={title}>{close=><Options {...props} onAdded={()=>{close();props.onAdded?.()}}/>}</Ideas>
 }
 
-function Options({payments=false,day,chapter,onAdded}:TemplateProps) {
+function TaskCategories({value, choose}:{
+  value: CategoryId | 'starter'
+  choose: (value: CategoryId | 'starter') => void
+}) {
+  const {data,lang,t}=useStore()
+  const catalog=categoriesFor(data.tasks,data.sections)
+  return <label className="field">
+    <span>{t('category')}</span>
+    <select value={value} onChange={event=>choose(event.target.value as typeof value)}>
+      <option value="starter">{lang==='de'?'Checkliste':'Starter checklist'}</option>
+      {catalog.map(c=><option key={c.id} value={c.id}>{c[lang]}</option>)}
+      {extraChapters.filter(extra=>!catalog.some(c=>[extra.en,extra.de].includes(c[lang])))
+        .map(c=><option key={c.en} value={'custom:'+c[lang]}>{c[lang]}</option>)}
+    </select>
+  </label>
+}
+
+function Options({payments=false,day,chapter:initialChapter,onAdded}:TemplateProps) {
   const { data, userName, lang, dispatch, t } = useStore()
   const de = lang === 'de'
   const local = (pair: string) => pair.split('|')[de ? 0 : 1]
   const user = userName ?? '?'
   const [expense, setExpense] = useState('0')
+  const [picked,setPicked] = useState(initialChapter)
+  const chapter = native ? picked : initialChapter
   const group = chapter ?? day ?? expense
   const [selection, setSelection] = useState<{ lang: string; titles: string[] }>({ lang, titles: [] })
   const selected = selection.lang === lang ? selection.titles : []
@@ -107,6 +125,7 @@ function Options({payments=false,day,chapter,onAdded}:TemplateProps) {
 
   return <details className="card ideas" open={!!native || !!chapter || (payments && !data.payments.length)}>
     <summary>{day || chapter ? (de ? 'Ideen' : 'Ideas') : (de ? 'Vorlagen entdecken' : 'Explore templates')}</summary>
+    {native && chapter && <TaskCategories value={chapter} choose={id=>{setPicked(id);setSelected([])}}/>}
     {payments && <div className="choices">
       {expenses.map(([name], i) => ({ id: String(i), name: local(name) }))
         .map(c => <button key={c.id} className="chip" aria-pressed={group === c.id}

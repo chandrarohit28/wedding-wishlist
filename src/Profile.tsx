@@ -9,7 +9,7 @@ export default function Profile({settings}:{settings:()=>void}) {
     <h2>{de?'Profil & Richtlinien':'Profile & policies'}</h2>
     <div><CircleUserRound size={32}/><strong>{userName}</strong></div>
     <p>{demo ? de?'Testplan':'Demo wedding' : memberId ? de?'Geteilter Plan':'Shared workspace' : de?'Lokaler Plan':'Local plan'}</p>
-    <button className="btn" onClick={settings}>{access.admin?t('settings'):'Team'}<ChevronRight size={17}/></button>
+    {(!demo || access.admin) && <button className="btn" onClick={settings}>{access.admin?t('settings'):'Team'}<ChevronRight size={17}/></button>}
     <details><summary>{de?'Datenschutz & Speicherung':'Privacy & storage'}</summary>
       <p>{de?'Lokale Pläne werden im App-Speicher auf diesem Gerät gesichert. Änderungen am Testplan gehen beim Neustart verloren. Geteilte Pläne werden mit dem eingerichteten Server synchronisiert.':'Local plans are stored on this device. Demo edits disappear on restart. Shared plans sync with the configured workspace server.'}</p>
       <p>{de?'Sicherungen können Gästedaten, Notizen und Kosten enthalten. Bewahre sie geschützt auf.':'Backups can contain guest details, notes and costs. Store them securely.'}</p>

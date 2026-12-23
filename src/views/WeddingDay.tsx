@@ -49,8 +49,8 @@ export default function WeddingDay() {
       <button className="btn" aria-pressed={focus} disabled={!!editing || adding} onClick={()=>setFocus(!focus)}>
         {focus?(de?'Übersicht':'Exit focus'):(de?'Fokusmodus':'Focus mode')}
       </button>
+      {native && edit && !focus && !adding && <Templates key={day} day={day}/>}
     </div>
-    {native && edit && !focus && !adding && <Templates key={day} day={day}/>}
     <div className="day-switch">
       {(['eve','am-tag'] as const).map(key=><button key={key} aria-pressed={key===day}
         onClick={()=>{setDay(key);setAdding(false);setEditing('');setOnlyOpen(false)}}>

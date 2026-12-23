@@ -1,9 +1,16 @@
+import { adminAccess, defaultAccess, type Member } from './access'
 import { native } from './native'
 import { buildSeedData, starterTasks } from './seed'
 import type { AppData, Guest } from './types'
 
 export const demoEnabled = import.meta.env.VITE_DEMO !== 'false'
 export const demo = demoEnabled && (native ? native.demo : typeof location !== 'undefined' && location.hash === '#demo')
+
+export const demoTeam: Member[] = [
+  {id:'demo-alex',name:'Alex',access:adminAccess},
+  {id:'demo-sam',name:'Sam',access:{...defaultAccess,tasks:'edit',guests:'edit',seating:'edit',vendors:'read'}},
+  {id:'demo-mia',name:'Mia',access:{...defaultAccess,tasks:'assigned-edit'}},
+]
 
 export function demoPlan(lang: 'en' | 'de'): AppData {
   const de = lang === 'de'
@@ -59,7 +66,7 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
     phone:'+1 202 555 010'+i,email:'vendor'+i+'@example.com',
     followUp:arrival?undefined:new Date(Date.now()+4*86400000).toISOString().slice(0,10)
   }))
-  const tasks=starterTasks(lang,'Alex',weddingDate).map((t,i) => ({...t, assignee:i%2?'Alex':'Sam',
+  const tasks=starterTasks(lang,'Alex',weddingDate).map((t,i) => ({...t, assignee:demoTeam[i%3].name, assigneeId:demoTeam[i%3].id,
     status:i<5?'done' as const:i<7?'in-progress' as const:'not-started' as const, time:i===14?'18:00':i===15?'09:30':undefined}))
   return {
     ...buildSeedData(),
@@ -76,7 +83,7 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
       ['18:00','Dinner','Abendessen','Sam'],
       ['20:00','First dance','Eröffnungstanz','Alex']
     ].map(([time,en,german,assignee],i)=>({...stamp,id:'day'+i,time,title:de?german:en,
-      category:'am-tag' as const,status:'not-started' as const,assignee,dueDate:weddingDate}))],
+      category:'am-tag' as const,status:'not-started' as const,assignee,assigneeId:demoTeam.find(m=>m.name===assignee)?.id,dueDate:weddingDate}))],
     guests,
     seatingTables: Array.from({length:12},(_,i)=>{
       // Pair households at eight tables, then seat the singles and their companions.
@@ -95,6 +102,9 @@ export function demoPlan(lang: 'en' | 'de'): AppData {
       } : {}),
       amount,paidAmount,status:amount===paidAmount?'paid':paidAmount?'partial':'open',
       dueDate:new Date(Date.parse(weddingDate)-(10+i*7)*86400000).toISOString().slice(0,10)})),
-    activity:[{id:'sample',ts:Date.now(),user:'Alex',kind:'system',message:de?'Testplan erstellt':'Created demo wedding'}],
+    activity:[
+      {id:'sample-mia',ts:Date.now()-60000,user:'Mia',kind:'task',message:(de?'Erledigt · ':'Completed · ')+tasks[2].title},
+      {id:'sample-sam',ts:Date.now()-300000,user:'Sam',kind:'guest',message:de?'Gästeliste aktualisiert':'Updated the guest list'},
+      {id:'sample',ts:Date.now()-600000,user:'Alex',kind:'system',message:de?'Testplan erstellt':'Created demo wedding'}],
   }
 }

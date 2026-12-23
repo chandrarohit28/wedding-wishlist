@@ -73,8 +73,9 @@ export default function Payments({openVendor}:VendorLink) {
         {access.payments === 'edit' && <button className="btn primary" onClick={() => {setInitialGroup('');setAdding(!adding)}}>
           {adding ? t('cancel') : '+ ' + (native ? de?'Posten':'Item' : t('addPayment'))}
         </button>}
+        {native && access.payments === 'edit' && !adding && <Templates payments onAdded={clearFilters} />}
       </div>
-      {access.payments === 'edit' && !adding && <Templates payments onAdded={clearFilters} />}
+      {!native && access.payments === 'edit' && !adding && <Templates payments onAdded={clearFilters} />}
       {native && !adding && <section className="budget-head">
         <span>{budget==null ? (de?'Geplante Kosten':'Planned costs') : t('totalBudget')}</span>
         <strong>{money(budget ?? total)}</strong>

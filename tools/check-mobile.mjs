@@ -8,6 +8,33 @@ try {
     const page = await browser.newPage({viewport:{width,height:760},hasTouch:true,isMobile:true})
     page.setDefaultTimeout(4000)
     const errors = []
+    let ideaPosition
+    async function checkLayout(label) {
+      const issues=await page.evaluate(()=>{
+        const issues=[]
+        if(document.documentElement.scrollWidth>innerWidth+1) issues.push('page overflow')
+        for(const el of document.querySelectorAll('input:not([type=checkbox],[type=radio]),select,textarea')) {
+          const rect=el.getBoundingClientRect()
+          if(!rect.width) continue
+          if(parseFloat(getComputedStyle(el).fontSize)<16) issues.push('small '+el.outerHTML.slice(0,80))
+          if(rect.left< -1 || rect.right>innerWidth+1) issues.push('clipped '+el.outerHTML.slice(0,80))
+        }
+        for(const row of document.querySelectorAll('.field-row,.task-row,.pay-top,.pay-actions,.pay-record,.form-actions,.guest-actions,.backup-controls')) {
+          const items=[...row.querySelectorAll('input,select,textarea,button,.due,.pay-badge,strong')].filter(el=>el.getBoundingClientRect().width)
+          for(const [i,item] of items.entries()) {
+            const a=item.getBoundingClientRect()
+            for(const other of items.slice(i+1)) {
+              if(item.contains(other)||other.contains(item)) continue
+              const b=other.getBoundingClientRect()
+              if(a.left<b.right-1 && a.right>b.left+1 && a.top<b.bottom-1 && a.bottom>b.top+1)
+                issues.push(row.className+' overlap '+item.tagName+' '+other.tagName)
+            }
+          }
+        }
+        return [...new Set(issues)]
+      })
+      errors.push(...issues.map(issue=>label+' '+issue))
+    }
     page.on('pageerror',error => errors.push(error.message))
     await page.route('https://wishlist.invalid/**', route =>
       route.fulfill({contentType:'text/html',body:html}))
@@ -32,6 +59,27 @@ try {
       if (overflow>1) errors.push(view+' overflow '+overflow)
       await page.waitForTimeout(380)
       await page.screenshot({path:'test-results/mobile-'+width+'-'+view+'.png'})
+      await checkLayout(view)
+      if(['tasks','payments','guests','vendors','seating','timeline'].includes(view)){
+        const ideas=page.locator('.view > .view-head > .idea-button')
+        const box=await ideas.boundingBox()
+        ideaPosition ??= box
+        assert.deepEqual(box,ideaPosition,view+' Ideas position')
+        await ideas.click()
+        await checkLayout(view+' Ideas')
+        await page.locator('dialog[open] .view-head button').click()
+        const add=page.locator(view==='timeline'?'.run-controls .primary':'.view > .view-head > .primary')
+        await add.click()
+        await checkLayout(view+' form')
+        const field=page.locator('main form input:not([type=checkbox],[type=radio]):visible').first()
+        if(await field.count()){
+          await field.focus()
+          await field.blur()
+          await checkLayout(view+' after blur')
+        }
+        await page.reload()
+        await ideas.waitFor()
+      }
       if(view==='welcome') {
         await page.locator('.demo-start').click()
         assert.ok(await page.evaluate(()=>window.messages.some(m=>m.type==='restart'&&m.demo)))
@@ -42,6 +90,9 @@ try {
         await page.locator('.venue-render').waitFor({timeout:5000})
       }
       if(view==='tasks') {
+        await page.locator('.task-row .row-btn').first().click()
+        await checkLayout('task editor')
+        await page.locator('.task-row .row-btn').first().click()
         await page.locator('.task-options').click()
         await page.locator('.task-status-sort').selectOption('all')
         await page.locator('.task-status').first().selectOption('in-progress')
@@ -57,6 +108,8 @@ try {
         await page.locator('.vendors').waitFor()
       }
       if(view==='payments'){
+        await page.locator('.pay-top').first().click()
+        await checkLayout('expanded payment')
         const first=page.locator('.vendor-jump').first()
         const name=(await first.innerText()).replace('↗','').trim()
         await first.click()
@@ -64,6 +117,15 @@ try {
         assert.equal(await page.locator('.vendor-card[open] summary strong').innerText(),name)
       }
     }
+    await page.goto('https://wishlist.invalid/welcome')
+    await page.locator('.setup input').first().fill('Alex')
+    await page.locator('.setup .primary').click()
+    await page.locator('.profile').click()
+    await page.locator('.backup-controls .danger').scrollIntoViewIfNeeded()
+    await checkLayout('backup controls')
+    await page.screenshot({path:'test-results/mobile-'+width+'-backup.png'})
+    await page.locator('.dismiss').click()
+    await page.locator('.quick-nav').waitFor()
     await page.close()
     assert.deepEqual(errors,[])
   }

@@ -1,7 +1,8 @@
 import { native, reloadPlanner } from './native'
 import { uid, partySizes, reconcileSeats } from './seating'
 import { buildSeedData } from './seed'
-import { demo, demoPlan } from './demo'
+import { projectPlan } from './projectPlan'
+import { demo, demoPlan, demoTeam } from './demo'
 import { adminAccess, helperLimit, type Access } from './access'
 import { ApiError, request, type Person, type Snapshot } from './workspace'
 import {
@@ -329,8 +330,9 @@ function LocalStore({ children }: { children: ReactNode }) {
     [state.lang],
   )
 
+  const preview = native && demo ? demoTeam.find(person=>person.name===state.userName) : undefined
   const store: Store = {
-    access: adminAccess, memberId: null, members: roster, busy: false,
+    access: preview?.access ?? adminAccess, memberId: null, members: preview ? demoTeam : roster, busy: false,
     manage: async (route,args) => {
       if(demo) throw new Error('Local team unavailable')
       if(route==='invite' && roster.length>=helperLimit) throw new ApiError(422)
@@ -345,7 +347,7 @@ function LocalStore({ children }: { children: ReactNode }) {
       }
       return undefined
     },
-    data: state.data,
+    data: preview ? projectPlan(state.data,preview) : state.data,
     lang: state.lang,
     userName: state.userName,
     t,

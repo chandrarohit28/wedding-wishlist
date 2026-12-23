@@ -19,6 +19,8 @@ export default function MobileNav({icons,current,visible,navigate,profile,spaces
 }) {
   const {lang,t}=useStore()
   const de=lang==='de'
+  const drag=useRef<{start:number;id:number;moving:boolean}|null>(null)
+  const [preview,setPreview]=useState<number>()
   const [pins,setPins]=useState(saved)
   const [editing,setEditing]=useState(false)
   const drawer=useRef<HTMLDialogElement>(null)
@@ -49,7 +51,7 @@ export default function MobileNav({icons,current,visible,navigate,profile,spaces
   useEffect(()=>{
     let start:Touch|undefined
     function down(e:TouchEvent){
-      start=e.touches.length===1 ? e.touches[0] : undefined
+      start=e.touches.length===1 && !(e.target as Element).closest('.quick-nav') ? e.touches[0] : undefined
       if(document.querySelector('dialog[open]') && !drawer.current?.open) start=undefined
     }
     function up(e:TouchEvent){
@@ -74,8 +76,37 @@ export default function MobileNav({icons,current,visible,navigate,profile,spaces
       else navigate(id)
     }}><Icon size={21}/>{compact && id==='dashboard'?(de?'Übersicht':'Home'):t(id)}</button>
   }
+  const active=shortcuts.includes(current)?shortcuts.indexOf(current):shortcuts.length
+  const count=shortcuts.length+1
+  function slot(el:HTMLElement,x:number) {
+    const rect=el.getBoundingClientRect()
+    return Math.max(0,Math.min(count-1,Math.floor((x-rect.left-6)*count/(rect.width-12))))
+  }
   return <>
-    <nav className="quick-nav" hidden={!!native?.glass} aria-label={de?'Favoriten':'Favorites'}>
+    <nav className="quick-nav"
+      onPointerDown={e=>{
+        if(e.isPrimary && e.button===0) drag.current={start:e.clientX,id:e.pointerId,moving:false}
+      }}
+      onPointerMove={e=>{
+        const d=drag.current
+        if(!d || d.id!==e.pointerId || (!d.moving && Math.abs(e.clientX-d.start)<6)) return
+        if(!d.moving) e.currentTarget.setPointerCapture(e.pointerId)
+        d.moving=true
+        setPreview(slot(e.currentTarget,e.clientX))
+      }}
+      onPointerCancel={()=>{drag.current=null;setPreview(undefined)}}
+      onPointerUp={e=>{
+        const d=drag.current
+        drag.current=null
+        setPreview(undefined)
+        if(d?.moving && d.id===e.pointerId) {
+          e.currentTarget.querySelectorAll('button')[slot(e.currentTarget,e.clientX)]?.click()
+        }
+      }} hidden={!!native?.glass} aria-label={de?'Favoriten':'Favorites'}>
+      <span className="dock-lens" aria-hidden style={{
+        width:'calc((100% - 10px) / '+count+')',
+        transform:'translateX('+100*(preview ?? active)+'%)',
+      }}/>
       {shortcuts.map(id=>link(id,true))}
       <button onClick={()=>drawer.current?.showModal()}><Menu size={21}/>{de?'Alle':'All'}</button>
     </nav>

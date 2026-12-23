@@ -17,7 +17,7 @@ import WeddingDay from './views/WeddingDay'
 import Vendors from './views/Vendors'
 import './wedding.css'
 import ThemePicker from './ThemePicker'
-import { demo, demoEnabled } from './demo'
+import { demo, demoEnabled, demoTeam } from './demo'
 import LimitedTasks from './views/LimitedTasks'
 
 const icons = { dashboard: LayoutDashboard, tasks: CheckSquare, payments: Wallet, vendors: Store, guests: Users, seating: Armchair, timeline: CalendarHeart, activity: History }
@@ -36,6 +36,7 @@ export default function App() {
   const [editing, setEditing] = useState(false)
   const [panel, setPanel] = useState<'plan' | 'team' | 'login' | 'profile'>('plan')
   const [showActivity, setShowActivity] = useState(() => {
+    if (native && demo) return true
     try { return (localStorage.getItem('wishlist-activity') ?? (native?'yes':'no')) === 'yes' } catch { return false }
   })
   const de = lang === 'de'
@@ -53,14 +54,20 @@ export default function App() {
   useEffect(() => {
     if (!native) return
     const root = document.documentElement
+    let activeDialog: Element | null = null
     function sync() {
+      activeDialog = document.querySelector('dialog[open]')
       const css = getComputedStyle(root)
       sendNative({type:'chrome', lang, ready:!!userName && !joining,
         accent:css.getPropertyValue('--accent').trim(), bg:css.getPropertyValue('--bg').trim(),
-        detail:tab !== 'dashboard', modal:!!document.querySelector('dialog[open]')})
+        detail:tab !== 'dashboard', modal:!!activeDialog})
     }
-    const observer = new MutationObserver(sync)
-    observer.observe(root, {attributes:true,subtree:true,attributeFilter:['data-theme','open']})
+    // A dialog can unmount while still open (e.g. dismissing Settings).
+    const observer = new MutationObserver(records=>{
+      if ((activeDialog && !activeDialog.isConnected) || records.some(r=>
+        r.type==='attributes' && (r.target===root || r.target instanceof HTMLDialogElement))) sync()
+    })
+    observer.observe(root, {attributes:true,childList:true,subtree:true,attributeFilter:['data-theme','open']})
     function back() {
       const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')
       if (dialog) {
@@ -114,11 +121,11 @@ export default function App() {
           {lang === 'de' ? 'EN' : 'DE'}
         </button>
         {busy && <span role="status" className="saving">…</span>}
-        {!joining && (!native || native.online || (userName && !demo)) && (userName
+        {!joining && !(native && demo) && (!native || native.online || (userName && !demo)) && (userName
           ? <button className="lang-switch team" onClick={() => open('team')} title={memberId ? (de ? 'Geteilter Plan' : 'Shared workspace') : (de ? 'Lokaler Plan' : 'Local plan')}>
             {memberId && <Cloud size={15} aria-hidden />}{team}</button>
           : <button className="lang-switch" onClick={() => open('login')}>{de ? 'Anmelden' : 'Sign in'}</button>)}
-        {!joining && userName && <button className="profile" aria-label={t('settings')} onClick={() => open(access.admin ? 'plan' : 'team')}>
+        {!joining && userName && (!native || !demo || access.admin) && <button className="profile" aria-label={t('settings')} onClick={() => open(access.admin ? 'plan' : 'team')}>
           <span>{userName}</span><Settings size={18} />
         </button>}
       </div>
@@ -132,7 +139,22 @@ export default function App() {
       <div>{native && testApp}<PlanForm />
       {!native && testApp}</div>
     </main> : <>
-      {demo && <div className="demo-banner">{de ? 'Testplan' : 'Demo wedding'} <button className="btn sm" onClick={() => { if (!native) history.replaceState(null, '', location.pathname); reloadPlanner() }}>{de ? 'Test beenden' : 'Exit demo'}</button></div>}
+      {demo && <div className="demo-banner">{native ? <label>
+        <span>{de?'Demo · Ansicht wechseln':'Demo · Switch view'}</span>
+        <select value={userName} onChange={event=>{
+          dispatch({type:'setName',name:event.target.value})
+          navigate('dashboard')
+        }}>
+          {demoTeam.map((person,i)=><option key={person.id} value={person.name}>
+            {person.name} · {(de?['Admin','Partner','Freundin']:['Owner','Partner','Friend'])[i]}
+          </option>)}
+        </select>
+      </label> : de ? 'Testplan' : 'Demo wedding'} <button className="btn sm" onClick={() => { if (!native) history.replaceState(null, '', location.pathname); reloadPlanner() }}>{de ? 'Test beenden' : 'Exit demo'}</button></div>}
+      {native && demo && tab==='dashboard' && <p className="demo-hint">
+        {access.admin ? (de?'Wechsle zu Mia, erledige eine Aufgabe und sieh dir als Alex die Aktivität an.':'Switch to Mia, complete a task, then check Activity as Alex.')
+          : access.tasks==='edit' ? (de?'Sam plant Aufgaben, Gäste und Sitzplätze. Das Budget bleibt privat.':'Sam manages tasks, guests and seating. The budget stays private.')
+          : (de?'Mia kann nur ihre eigenen Aufgaben sehen und aktualisieren.':'Mia can only see and update her assigned tasks.')}
+      </p>}
       {!native && <nav className="tabbar">
         {(Object.keys(icons) as Tab[]).filter(visible).map(id => {
           const Icon = icons[id]
@@ -165,7 +187,7 @@ export default function App() {
                 const enabled = event.target.checked
                 setShowActivity(enabled)
                 if (!enabled && tab === 'activity') navigate('dashboard')
-                try { localStorage.setItem('wishlist-activity', enabled ? 'yes' : 'no') } catch { /* optional */ }
+                try { if(!demo) localStorage.setItem('wishlist-activity', enabled ? 'yes' : 'no') } catch { /* optional */ }
               }} />
               {de ? 'Aktivität im Menü anzeigen' : 'Show Activity in navigation'}
             </label>
@@ -201,7 +223,7 @@ function PlanForm({ close }: { close?: () => void }) {
     <h2>{close ? t('settings') : de ? 'Startet eure Planung' : 'Start planning'}</h2>
     {!close && <p>{native ? (de ? 'Nur dein Name ist erforderlich. Der Plan bleibt auf diesem Gerät.' : 'Only your name is required. Your plan stays on this device.') : de ? 'Nur dein Name ist erforderlich. Der Plan bleibt in diesem Browser.' : 'Only your name is required. Your plan stays in this browser.'}</p>}
     <label className="field"><span>{t('setYourName')}</span>
-      <input required readOnly={!!memberId} value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder={t('namePlaceholder')} />
+      <input required readOnly={!!memberId || !!(native && demo)} value={name} onChange={e => setName(e.target.value)} maxLength={30} placeholder={t('namePlaceholder')} />
     </label>
     <label className="field"><span>{t('coupleNames')}</span>
       <input name="couple" defaultValue={s.coupleNames} maxLength={60} placeholder="Alex & Sam" />

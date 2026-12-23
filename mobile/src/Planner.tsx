@@ -46,7 +46,6 @@ function Screen({demo,restart}:{demo:boolean;restart:(demo:boolean)=>void}) {
       web.current?.injectJavaScript("window.dispatchEvent(new Event('planner-back'));true")
       return true
     })
-    web.current?.injectJavaScript("window.dispatchEvent(new Event('focus'));true")
     return () => sub.remove()
   },[chrome.detail,chrome.modal])
 
@@ -87,6 +86,7 @@ function Screen({demo,restart}:{demo:boolean;restart:(demo:boolean)=>void}) {
       onOpenWindow={({nativeEvent:{targetUrl}}) => {
         if (/^(https?:|tel:|mailto:)/i.test(targetUrl)) void Linking.openURL(targetUrl)
       }}
+      onRenderProcessGone={()=>restart(demo)}
       onContentProcessDidTerminate={() => web.current?.reload()}
       keyboardDisplayRequiresUserAction={false} />
     {glassAvailable && chrome.ready && !chrome.modal && dock && <GlassDock dock={dock} choose={index=>
