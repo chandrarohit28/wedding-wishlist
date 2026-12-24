@@ -2,7 +2,36 @@
 
 A German and English wedding planner with a private local mode and shared workspaces.
 
+## Try the mobile app
+
+Choose **Explore a sample wedding** to open a fictional wedding. Switch from Alex to Mia, finish an assigned task, then return to Alex and open **All → Activity**. Sam manages guests and seating without seeing the budget. Leaving the demo discards changes.
+
+| Home and team preview | Budget with sub-items |
+| --- | --- |
+| <img src="docs/screens/dashboard.png" width="300" alt="The sample wedding dashboard with the owner selected"> | <img src="docs/screens/payments.png" width="300" alt="Flowers total of €800, €200 paid and €600 remaining, with three separate items"> |
+
+**Budget.** Add a standalone cost with **+ Item**. To split a cost, enable **Make this a sub-item**, enter **Flowers** as the main item and name the first cost **Car flowers**. Use **+ Sub-item** for table and hall decorations. Each cost can have its own vendor, quote, due date and dated payments. Tap the parent to collapse it. Searching the list keeps the full parent total visible. When converting an existing cost, change its amount to the first part's price to avoid counting the full quote twice.
+
+**Tasks.** Start empty, add your own task or pick a checklist in **Ideas**. Only categories with tasks appear. Swipe between them. The same Ideas button offers starters in Budget, Guests, Vendors, Seating and Wedding Day.
+
+**Navigation.** Tap or slide across the bottom shortcuts. Home stays fixed. Use **All → Customize shortcuts** to change the other three. Swipe in from the left for the full menu. Use the language switch for English or German. Changing languages preserves user edits.
+
+## Invite a guest
+
+| Owner’s preview | Guest’s browser |
+| --- | --- |
+| <img src="docs/screens/guests.png" width="300" alt="Guest invitation settings for Maybe and food preferences in the local preview"> | <img src="docs/screens/reply.png" width="300" alt="RSVP form with large Yes, No and Maybe options and an optional food field"> |
+
+1. In **Guests**, expand a person or family and select **Invite · RSVP** for the intended guest. Add an optional phone number in Edit. Use a plus sign and country code for direct WhatsApp addressing.
+2. Choose whether to allow **Maybe** and ask for food requirements. **Preview invitation** works offline. A live link requires the wedding owner to sign in to a shared plan on a reachable HTTPS server.
+3. Choose **Create RSVP link**. Share the QR privately or copy the link. WhatsApp and SMS open a draft. Verify the recipient before sending. The app does not import the address book. No invitation is sent automatically.
+4. The guest replies in a browser without installing the app or creating an account. Their reply covers this guest and their companions. Other named family members have their own links. A decline frees assigned seats. Maybe stays pending until the owner updates the response or sends a fresh link.
+
+Each link permits one reply within 90 days. Anyone with a copy can reply, so avoid group chats and public QR displays. Only the owner can issue, replace or revoke links. The QR and link appear only when created. Replacing a link invalidates the old one. Editing the name, family, phone, party size, attendance or meal also invalidates it. The server stores a hash of the token. Neither the guest list nor existing replies are returned by the public form. Phone numbers are owner-only. People with guest access can see food requirements, so request these only when needed. Backups contain private data.
+
 ## Run
+
+For iPhone or Android, see the [Expo Go instructions](mobile/README.md). Live guest replies use the same server as shared weddings. The sample and private local planner never publish guest links.
 
 Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open http://127.0.0.1:5173. For the production build run `npm run build` followed by `npm start` and open http://127.0.0.1:4173. Use the exact origin shown on startup. Restart the dev server after server changes.
 
@@ -21,18 +50,18 @@ Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open http://127.0.0.1:
 | Vendors | Hidden, view or edit contacts, follow-up dates, contract links and arrival status. Existing teammates start with no vendor access |
 | Wedding Day | Available with full task viewing or editing rights. Arrivals additionally require vendor access |
 | Total budget | Separate visibility switch. Only the admin can change settings |
-| Guests | Hidden, view or edit, including names, meal information and notes |
+| Guests | Hidden, view or edit, including names, meal information and notes. Phone numbers are owner-only |
 | Seating | Hidden, view or edit. Requires guest visibility |
 | Activity, invitations, backup | Admin only |
 
 New invitations allow updates to assigned task status and notes only. Wedding roles are labels and never grant rights. The admin can use the Tasks & vendors preset or grant section access individually. All members see the couple, date, venue and currency. Keep sensitive information out of fields shared with other people. In particular, hiding the budget does not hide amounts in visible payments or task notes.
 
-### Plan
+### Web planner
 
 The welcome screen offers **Test the app** in an isolated in-memory demo. The demo includes 120 invitees counting companions, 100 confirmations, 84 assigned seats, 12 tables and a €20,000 budget. Reloading resets sample edits. Exit demo to return to the original browser plan. Team → Create shared workspace explicitly creates a separate server copy. Set VITE_DEMO=false at build time to disable it before launch.
 
 - Enter a display name and optionally the couple, date, venue, budget and currency. Use the profile button to change settings later.
-- New plans start empty. Pick a design from the palette in the header. Château, Rose and Garden are saved as browser preferences.
+- New plans start empty. Pick a design from the palette in the header. The selected theme, including the orange and pink Bouquet palette, is saved as a browser preference.
 - In Tasks, choose a chapter or name your own before adding tasks. In Payments, open **Explore templates**. Tick individual ideas and add the selection. Payments begin unpriced. Tasks also offers a 16-item starter checklist. The checklist uses the current language and calculates deadlines once, compressing a year of milestones into a shorter engagement when needed. Changing the wedding date preserves edited deadlines.
 - Custom chapters follow their tasks and disappear when no tasks use them. Progress counts in-progress tasks as 25% and half-done tasks as 50%.
 - Use the dashboard to review open deadlines and export an all-day calendar snapshot. Reimporting an ICS file may create duplicates in some calendars.
@@ -50,7 +79,7 @@ The welcome screen offers **Test the app** in an isolated in-memory demo. The de
 
 The production build includes a Node HTTP server and a static React client. Deploy `server-dist/`, `dist/` and `package.json` together. Start with `node server-dist/main.js` from their parent directory. Static hosting alone supports local mode only. No Supabase connection is used.
 
-For remote invitations, configure an HTTPS reverse proxy forwarding the whole origin to a single Node process. Pass the original Origin header, disable caching for /api, and set these runtime environment variables on the server.
+For remote invitations, configure an HTTPS reverse proxy forwarding the whole origin to a single Node process. Pass the original Origin header, disable caching and request-body logging for /api, forward /rsvp to the Node server, and set these runtime environment variables on the server.
 
 - `APP_ORIGIN` is the exact public HTTPS origin without a trailing slash. This controls origin checks and secure cookies. Use one dedicated origin.
 - `HOST` defaults to 127.0.0.1 and `PORT` to 4173. Bind a wider interface only behind a trusted proxy. Do not expose the dev server.

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ChevronRight, UserRound, UsersRound } from 'lucide-react'
 import { familyGroups, familyKey, householdName } from '../families'
-import { partySize } from '../seating'
+import { awaitingReply, partySize } from '../seating'
 import { useStore } from '../store'
 import type { Guest, GuestStatus } from '../types'
 
@@ -24,6 +24,7 @@ export default function GuestTree({guests,expanded=false,roster=guests,render}:P
       const members=family ? families.get(family) ?? group : group
       const count=(...statuses:GuestStatus[])=>members.reduce((n,g)=>
         n+(!statuses.length || statuses.includes(g.status)?partySize(g):0),0)
+      const maybe=members.reduce((n,g)=>n+(g.rsvpMaybe?partySize(g):0),0)
       const adults=group.filter(g=>!g.child)
       const kids=group.filter(g=>g.child)
       const Icon=family?UsersRound:UserRound
@@ -35,9 +36,10 @@ export default function GuestTree({guests,expanded=false,roster=guests,render}:P
           <strong>{first.family?householdName(first.family,de):first.name}</strong>
           {family ? <span className="rsvp-counts">
             <b>{count('confirmed')}/{count()} {t('confirmed')}</b>
-            <span>{count('pending','invited')} {de?'offen':'awaiting'}</span>
+            {maybe>0 && <span>{maybe} {de?'vielleicht':'maybe'}</span>}
+            <span>{awaitingReply(members)} {de?'offen':'awaiting'}</span>
             <span>{count('declined')} {t('declined')}</span>
-          </span> : <span className={'reply '+first.status}>{t(first.status)}</span>}
+          </span> : <span className={'reply '+first.status}>{first.rsvpMaybe?(de?'Vielleicht':'Maybe'):t(first.status)}</span>}
           <ChevronRight className="tree-arrow" size={18} />
         </summary>
         <div className="family-tree">

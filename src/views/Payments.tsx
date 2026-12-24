@@ -10,7 +10,9 @@ import type { Payment, PaymentStatus } from '../types'
 import { fmtDate, isOverdue } from '../time'
 import { formatMoney } from '../money'
 import { byDeadline, withTransaction, parseMoney, paymentPaid, paymentRemaining, paymentStatusOf, paymentTotals, recordAdvance } from '../planning'
+import { budgetItems, type ParentItem } from '../budget'
 import './planning.css'
+import './budget.css'
 
 function usePayments() {
   const store = useStore()
@@ -53,13 +55,6 @@ export default function Payments({openVendor}:VendorLink) {
   const rows = matches.filter(p => filter === 'all' || (filter === 'overdue' ? overdue(p) : paymentStatusOf(p) === filter))
     .sort(sort.compare)
   const budget = data.settings.totalBudget
-
-  const groups=new Map<string,Payment[]>()
-  for (const p of rows) {
-    const key=p.group ?? ''
-    if(!groups.has(key)) groups.set(key,[])
-    groups.get(key)!.push(p)
-  }
 
   function clearFilters() {
     setQuery('')
@@ -135,21 +130,43 @@ export default function Payments({openVendor}:VendorLink) {
         {rows.length === 0 && <div className="empty">
           {t('noItems')} {data.payments.length > 0 && <button className="btn" onClick={clearFilters}>{t('all')}</button>}
         </div>}
-        {native ? [...groups].map(([group,items])=>{
-          const sums=paymentTotals(items)
-          return <section className="budget-group" key={group}>
-            <header><h3>{group || (de?'Weitere Kosten':'Other costs')}</h3>
-              {!adding && access.payments==='edit' && <button className="btn sm" onClick={()=>{
-                setInitialGroup(group);setAdding(true);window.scrollTo(0,0)
-              }}>+ {de?'Posten':'Item'}</button>}</header>
-            <small>{items.length} · {t('paidAmount')} {money(sums.paid)} · {t('remaining')} {money(sums.remaining)}
-              {!!sums.unknown && ' · '+sums.unknown+(de?' ohne Preis':' unpriced')}</small>
-            {items.map(p=><PaymentRow key={p.id} p={p} openVendor={openVendor}/>)}
-          </section>
-        }) : rows.map(p => <PaymentRow key={p.id} p={p} />)}
+        {native ? budgetItems(data.payments,rows).map(item=>'id' in item
+          ? <PaymentRow key={'item-'+item.id} p={item} openVendor={openVendor} />
+          : <ParentRow key={'main-'+item.name} parent={item} openVendor={openVendor}
+              add={!adding && access.payments==='edit' ? ()=>{
+                setInitialGroup(item.name);setAdding(true);window.scrollTo(0,0)
+              } : undefined} />
+        ) : rows.map(p => <PaymentRow key={p.id} p={p} />)}
       </div>
     </div>
   )
+}
+
+function ParentRow({parent,add,openVendor}:VendorLink & {
+  parent: ParentItem
+  add?:()=>void
+}) {
+  const [expanded,setExpanded]=useState(true)
+  const {money,t,de}=usePayments()
+  const {name,items,count,totals}=parent
+  return <section className="budget-group" aria-label={name} data-expanded={expanded}>
+    <h3>
+      <button className="main-item" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        <span>{name}</span>
+        <strong>{money(totals.total)}</strong>
+        <ChevronDown size={18} aria-hidden />
+      </button>
+    </h3>
+    <small>
+      {t('paidAmount')} {money(totals.paid)} · {t('remaining')} {money(totals.remaining)}
+      {!!totals.unknown && ' · '+totals.unknown+(de?' ohne Preis':' unpriced')}
+    </small>
+    {expanded && <header>
+        <small>{items.length!==count && items.length+'/'}{count} {de ? 'Unterposten' : count===1?'sub-item':'sub-items'}</small>
+        {add && <button className="btn sm" onClick={add}>+ {de?'Unterposten':'Sub-item'}</button>}
+    </header>}
+    {items.map(p=><PaymentRow key={p.id} p={p} openVendor={openVendor}/>)}
+  </section>
 }
 
 function PaymentRow({ p,openVendor }: { p: Payment } & VendorLink) {
@@ -248,6 +265,7 @@ function PaymentRow({ p,openVendor }: { p: Payment } & VendorLink) {
 function PaymentForm({ p, initialGroup='', onDone }: { p?: Payment; initialGroup?:string; onDone: (saved: boolean) => void }) {
   const { t, dispatch, userName, currency, de, money, data, access } = usePayments()
   const [group,setGroup]=useState(p?.group ?? initialGroup)
+  const [nested,setNested]=useState(!!(p?.group?.trim() || initialGroup))
   const [paidOn,setPaidOn]=useState(today)
   const [name, setName] = useState(p?.name ?? '')
   const [amount, setAmount] = useState(p?.amount == null ? '' : String(p.amount))
@@ -267,13 +285,13 @@ function PaymentForm({ p, initialGroup='', onDone }: { p?: Payment; initialGroup
   const overpaid = total != null && deposit != null && deposit > total
 
   function save() {
-    if (!name.trim() || invalid || overpaid || stale) return
+    if ((nested && !group.trim()) || !name.trim() || invalid || overpaid || stale) return
     const user = userName ?? '?'
     const unchanged = p && total === p.amount && deposit === paymentPaid(p)
     const payment: Payment = {
       id: p?.id ?? uid('pay'),
       name: name.trim(),
-      group:group.trim() || undefined,
+      group:nested ? group.trim() : undefined,
       transactions:p?.transactions,
       amount: total,
       paidAmount: unchanged ? p.paidAmount : deposit,
@@ -292,13 +310,24 @@ function PaymentForm({ p, initialGroup='', onDone }: { p?: Payment; initialGroup
 
   return (
     <form className={p ? 'edit-form' : 'card form'} onSubmit={e => { e.preventDefault(); save() }}>
-      <h3 className="form-title">{p ? t('edit') : t('addPayment')}</h3>
-      {native && <label className="field">{de?'Gruppe':'Group'}
-        <input list="expense-groups" placeholder={de?'z. B. Blumen':'e.g. Flowers'} value={group} onChange={e=>setGroup(e.target.value)}/>
-        <datalist id="expense-groups">{[...new Set(data.payments.map(x=>x.group).filter(Boolean))].map(g=><option key={g} value={g}/>)}</datalist>
-      </label>}
+      <h3 className="form-title">{p ? t('edit') : native ? (de?'Posten hinzufügen':'Add item') : t('addPayment')}</h3>
+      {native && <>
+        <label className="subitem-toggle">
+          <input type="checkbox" checked={nested} onChange={e=>{
+            setNested(e.target.checked)
+            if (e.target.checked && p && !group) setGroup(p.name)
+          }}/>
+          {de?'Als Unterposten führen':'Make this a sub-item'}
+        </label>
+        {nested && <label className="field">
+          <span>{de?'Hauptposten':'Main item'}</span>
+          <input list="expense-groups" aria-required="true" placeholder={de?'z. B. Blumen':'e.g. Flowers'} value={group} onChange={e=>setGroup(e.target.value)}/>
+          <datalist id="expense-groups">{[...new Set(data.payments.map(x=>x.group).filter(Boolean))].map(g=><option key={g} value={g}/>)}</datalist>
+          <small>{de?'Auswählen oder neu eingeben. Die Summe berechnet sich automatisch.':'Choose an existing item or type a new one. The total is automatic.'}</small>
+        </label>}
+      </>}
       <label className="field">
-        <span>{t('title')}</span>
+        <span>{native && nested ? de?'Unterposten':'Sub-item' : t('title')}</span>
         <input required value={name} onChange={e => setName(e.target.value)} autoFocus />
       </label>
       <div className="field-row">
@@ -352,7 +381,7 @@ function PaymentForm({ p, initialGroup='', onDone }: { p?: Payment; initialGroup
       </div>}
       <div className="form-actions">
         <button type="button" className="btn" onClick={() => onDone(false)}>{t('cancel')}</button>
-        <button className="btn primary" disabled={!name.trim() || !!invalid || overpaid || stale}>{p ? t('save') : t('add')}</button>
+        <button className="btn primary" disabled={(nested && !group.trim()) || !name.trim() || !!invalid || overpaid || stale}>{p ? t('save') : t('add')}</button>
       </div>
     </form>
   )

@@ -19,8 +19,9 @@ export function projectPlan(data: AppData, { id, access }: Member): AppData {
       : data.sections,
     vendors: access.vendors==='read' || access.vendors==='edit' ? data.vendors ?? [] : [],
     payments: access.payments === 'none' ? [] : data.payments,
-    guests: access.guests === 'none' ? [] : seating ? data.guests
-      : data.guests.map(({ table: _table, ...guest }) => guest),
+    // Contact details belong to the owner, even when helpers manage attendance.
+    guests: access.guests === 'none' ? [] : data.guests.map(({ phone: _phone, table, ...guest }) =>
+      seating && table !== undefined ? { ...guest, table } : guest),
     seatingTables: seating ? data.seatingTables ?? [] : [],
   }
 }

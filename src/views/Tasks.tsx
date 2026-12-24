@@ -679,7 +679,7 @@ function useCategoryField(initial: CategoryId) {
   const match = categories.find(c => c[lang].toLowerCase() === clean.toLowerCase())
   const category: CategoryId | undefined = choice !== 'new' ? choice
     : clean ? match?.id ?? `custom:${clean}` : undefined
-  const label = lang === 'de' ? 'Neues Kapitel' : 'New chapter'
+  const label = native ? (lang === 'de' ? 'Neue Kategorie' : 'New category') : lang === 'de' ? 'Neues Kapitel' : 'New chapter'
   const categoryField = <div className="field">
     <label className="field">
       <span>{t('category')}</span>

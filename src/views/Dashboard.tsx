@@ -8,7 +8,7 @@ import Countdown from '../Countdown'
 import { STATUS_PROGRESS, type CategoryId } from '../types'
 import { paymentTotals } from '../planning'
 import { formatMoney } from '../money'
-import { partySize, seatedGuestIds } from '../seating'
+import { awaitingReply, partySize, seatedGuestIds } from '../seating'
 import { deadlines, downloadCalendar } from '../calendar'
 import type { Tab } from '../App'
 
@@ -37,7 +37,7 @@ export default function Dashboard({ onOpenCategory, navigate, edit }: Props) {
   const seats = confirmed.reduce((n, g) => n + partySize(g), 0)
   const seated = new Set(seatedGuestIds(data.seatingTables ?? []))
   const unseated = confirmed.filter(g => !seated.has(g.id)).reduce((n, g) => n + partySize(g), 0)
-  const pending = guests.filter(g => g.status === 'pending' || g.status === 'invited').reduce((n, g) => n + partySize(g), 0)
+  const pending = awaitingReply(guests)
   const agenda = deadlines(data)
   const limit = 6
   return <div className="view overview">

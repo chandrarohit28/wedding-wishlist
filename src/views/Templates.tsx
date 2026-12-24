@@ -20,7 +20,7 @@ const ideas = {
 }
 
 const expenses = [
-  ...(native ? [['Blumen|Flowers','Autoschmuck|Car flowers','Tischdekoration|Table decorations','Brautstrauß|Bridal bouquet','Ansteckblumen|Boutonnieres']] : []),
+  ...(native ? [['Blumen|Flowers','Autoschmuck|Car flowers','Tischdekoration|Table decorations','Saaldekoration|Hall decorations','Brautstrauß|Bridal bouquet','Ansteckblumen|Boutonnieres']] : []),
   ['Feier|Reception', 'Location|Venue hire', 'Catering|Catering', 'Hochzeitstorte|Wedding cake', 'Getränke|Drinks', 'Servicepersonal|Service staff'],
   ['Musik & Fotos|Music & photos', 'DJ|DJ', 'Fotograf & Kennenlern-Shooting|Photography & engagement shoot', 'Videografie|Videography', 'Liveband|Live band'],
   ['Details|Details', 'Blumen|Flowers', 'Dekoration|Decorations', 'Papeterie|Stationery', 'Eheringe|Wedding rings', 'Styling|Hair & makeup', 'Transport|Transport'],
@@ -103,7 +103,7 @@ function Options({payments=false,day,chapter:initialChapter,onAdded}:TemplatePro
     for(const title of de?['Angebote vergleichen','Termin bestätigen','Details abstimmen']:['Compare quotes','Confirm the date','Review final details']) options.push({title,category:chapter})
   }
   const exists = (item: Idea) => payments
-    ? data.payments.some(p => p.name === item.title)
+    ? data.payments.some(p => p.name === item.title && (!native || p.group === local(expenses[Number(group)][0])))
     : data.tasks.some(task => task.id === item.id || (task.category === item.category && task.title === item.title))
   const available = options.filter(item => !exists(item))
   const chosen = available.filter(item => selected.includes(item.title))

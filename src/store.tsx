@@ -2,7 +2,7 @@ import { native, reloadPlanner } from './native'
 import { uid, partySizes, reconcileSeats } from './seating'
 import { buildSeedData } from './seed'
 import { projectPlan } from './projectPlan'
-import { demo, demoPlan, demoTeam } from './demo'
+import { demo, demoPlan, demoTeam, translateDemo } from './demo'
 import { adminAccess, helperLimit, type Access } from './access'
 import { ApiError, request, type Person, type Snapshot } from './workspace'
 import {
@@ -32,6 +32,12 @@ import type {
 import { DATA_KEY, NAME_KEY, downloadPlan, loadPlan, savePlan, type StorageIssue } from './persistence'
 import type { Lang, T } from './i18n'
 import { STRINGS } from './i18n'
+
+function labelFor(lang: Lang, key: keyof T): string {
+  if (native && key === 'payments') return 'Budget'
+  if (native && key === 'category') return lang === 'de' ? 'Kategorie' : 'Category'
+  return STRINGS[lang][key]
+}
 
 type State = {
   data: AppData
@@ -87,7 +93,7 @@ export function reducer(state: State, action: Action): State {
       const data={...state.data,[section]:remaining}
       if(section==='guests') data.seatingTables=withoutGuests(state.data,ids,user)
       const kind={tasks:'task',payments:'payment',vendors:'system',guests:'guest'} as const
-      const message=STRINGS[state.lang][section]+' · '+count+(en?' deleted':' gelöscht')
+      const message=labelFor(state.lang,section)+' · '+count+(en?' deleted':' gelöscht')
       return {...state,data:log(data,user,message,kind[section])}
     }
     case 'setSections': {
@@ -170,13 +176,13 @@ export function reducer(state: State, action: Action): State {
             : p,
         ),
       }
-      return { ...state, data: log(data, user, `${en ? 'Edited payment' : 'bearbeitet Zahlung'} „${action.payment.name}“`, 'payment') }
+      return { ...state, data: log(data, user, `${en ? 'Edited payment' : 'Zahlung bearbeitet'} „${action.payment.name}“`, 'payment') }
     }
     case 'deletePayment': {
       const p = state.data.payments.find((x) => x.id === action.id)
       const data = { ...state.data, payments: state.data.payments.filter((x) => x.id !== action.id) }
       return p
-        ? { ...state, data: log(data, user, `${en ? 'Deleted payment' : 'gelöscht Zahlung'} „${p.name}“`, 'payment') }
+        ? { ...state, data: log(data, user, `${en ? 'Deleted payment' : 'Zahlung gelöscht'} „${p.name}“`, 'payment') }
         : { ...state, data }
     }
     case 'addGuest': {
@@ -213,7 +219,7 @@ export function reducer(state: State, action: Action): State {
       const seatingTables = withoutGuests(state.data, new Set([action.id]), user)
       const data = { ...state.data, guests, seatingTables }
       return g
-        ? { ...state, data: log(data, user, `${en ? 'Deleted guest' : 'gelöscht Gast'} „${g.name}“`, 'guest') }
+        ? { ...state, data: log(data, user, `${en ? 'Deleted guest' : 'Gast gelöscht'} „${g.name}“`, 'guest') }
         : { ...state, data }
     }
     case 'setSeatingTables': {
@@ -234,7 +240,10 @@ export function reducer(state: State, action: Action): State {
       return { ...state, data: log(data, user, en ? 'Updated settings' : 'Einstellungen aktualisiert', 'system') }
     }
     case 'setLang':
-      return { ...state, lang: action.lang }
+      return {
+        ...state, lang: action.lang,
+        data: demo && !native?.data ? translateDemo(state.data,state.lang,action.lang) : state.data,
+      }
     case 'setName':
       return { ...state, userName: action.name }
     default:
@@ -261,7 +270,7 @@ function loadInitial(data: AppData): State {
   return { data, lang, userName }
 }
 
-export interface Store {
+export interface Store extends Pick<Snapshot,'rsvpGuests'|'rsvpOrigin'> {
   access: Access
   memberId: string | null
   members: Person[]
@@ -326,7 +335,7 @@ function LocalStore({ children }: { children: ReactNode }) {
   }, [state.lang, state.userName])
 
   const t = useMemo(
-    () => (k: keyof T) => native && k==='payments' ? 'Budget' : STRINGS[state.lang][k] ?? STRINGS.de[k],
+    () => (k: keyof T) => labelFor(state.lang,k),
     [state.lang],
   )
 
@@ -335,6 +344,7 @@ function LocalStore({ children }: { children: ReactNode }) {
     access: preview?.access ?? adminAccess, memberId: null, members: preview ? demoTeam : roster, busy: false,
     manage: async (route,args) => {
       if(demo) throw new Error('Local team unavailable')
+      if(localStorage.getItem(DATA_KEY)!==previous.current) throw new ApiError(409)
       if(route==='invite' && roster.length>=helperLimit) throw new ApiError(422)
       const person=args as Person
       const next=route==='invite' ? [...roster,{...person,id:uid('member')}]
@@ -353,7 +363,12 @@ function LocalStore({ children }: { children: ReactNode }) {
     t,
     t2: (k, fb) => t(k) || fb,
     dispatch,
-    restore: plan => savePlan(previous.current, JSON.stringify(plan)),
+    restore: plan => {
+      const tasks=plan.tasks.map(({assigneeId: _oldId,...task})=>task)
+      const issue=savePlan(previous.current, JSON.stringify({...plan,tasks}))
+      if(!issue) localStorage.removeItem(rosterKey)
+      return issue
+    },
   }
 
   const en = state.lang === 'en'
@@ -415,10 +430,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
     return () => { live = false }
   }, [])
-  if (unreachable) return <div role="alert" className="sync-alert">
-    Shared workspace unavailable · Geteilter Plan nicht erreichbar
-    <button className="btn" onClick={() => reloadPlanner()}>Retry · Neu laden</button>
-  </div>
+  if (unreachable) {
+    const en = loadInitial(buildSeedData()).lang === 'en'
+    return <div role="alert" className="sync-alert">
+      {en ? 'Shared workspace unavailable' : 'Geteilter Plan nicht erreichbar'}
+      <button className="btn" onClick={() => reloadPlanner()}>{en ? 'Retry' : 'Neu laden'}</button>
+    </div>
+  }
   if (session === undefined) return <p className="connecting">WishList …</p>
   return session
     ? <SharedStore initial={session}>{children}</SharedStore>
@@ -527,7 +545,7 @@ function SharedStore({ initial, children }: { initial: Snapshot; children: React
     {en ? 'Session ended or access removed.' : 'Sitzung beendet oder Zugriff entzogen.'}
     <button className="btn" onClick={() => reloadPlanner()}>{en ? 'Reload' : 'Neu laden'}</button>
   </div>
-  const t: Store['t'] = k => native && k === 'payments' ? 'Budget' : STRINGS[lang][k] ?? STRINGS.de[k]
+  const t: Store['t'] = k => labelFor(lang,k)
   const store: Store = {
     ...snapshot, lang, t, t2: (k, fallback) => t(k) || fallback, busy, manage,
     memberId: snapshot.member.id, userName: snapshot.member.name, access: snapshot.member.access,

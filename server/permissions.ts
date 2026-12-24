@@ -125,9 +125,13 @@ export function mergePlan(data: AppData, submitted: unknown, member: Member): Ap
     const previous = new Map(data.guests.map(g => [g.id, g]))
     result.guests = stamp(data.guests, input.guests.map(g => {
       // Old free-form tags are historical data, not a way to assign a table.
-      const table = previous.get(g.id)?.table
+      const original = previous.get(g.id)
+      const table = original?.table
       allow(g.table === undefined || g.table === table)
-      return { ...g, table }
+      // Helpers submit a redacted view. Never trust a client-supplied contact,
+      // and restore hidden fields by stable guest ID, independent of list order.
+      allow(g.phone === undefined)
+      return { ...g, table, phone: original?.name === g.name ? original.phone : undefined }
     }), member, now)
   } else allow(same(input.guests, view.guests))
 

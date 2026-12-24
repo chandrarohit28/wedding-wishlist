@@ -99,6 +99,20 @@ try {
         assert.equal(await page.locator('.task-status').first().inputValue(),'in-progress')
         assert.equal(await page.evaluate(()=>localStorage.getItem('wedding-data-v1')),null)
       }
+      if(view==='guests'){
+        await page.locator('.invitation-row summary').first().click()
+        await page.locator('.rsvp-action:visible').first().click()
+        const invite=page.locator('.rsvp-invitation')
+        await invite.locator('input[type=checkbox]').last().check()
+        await invite.locator(':scope > button').first().click()
+        await invite.locator('.reply-form button[aria-pressed]').first().click()
+        await checkLayout('invitation preview')
+        assert.ok(await invite.evaluate(el=>{
+          el.scrollTop=0
+          return el.querySelector('header button').getBoundingClientRect().top>=el.getBoundingClientRect().top
+        }))
+        await invite.locator('header button').click()
+      }
       if(view==='dashboard') {
         assert.equal(await page.locator('.deadline,.overview-lists,.planner-links').count(),0)
         assert.deepEqual(await page.locator('.quick-nav button').allTextContents(),lang==='en'?['Home','Tasks','Budget','Guests','All']:['Übersicht','Aufgaben','Budget','Gäste','Alle'])

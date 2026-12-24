@@ -6,6 +6,7 @@ import { dirname, extname, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { adminAccess, parseAccess, helperLimit, weddingRole, type WeddingRole, type Member } from '../src/access'
 import { parsePlan } from '../src/persistence'
+import { partySizes, reconcileSeats } from '../src/seating'
 import { mergePlan, projectPlan } from './permissions'
 
 const dev = process.argv.includes('--dev')
@@ -25,6 +26,12 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS members(
     id TEXT PRIMARY KEY, wedding TEXT NOT NULL REFERENCES weddings(id), name TEXT NOT NULL,
     rights TEXT NOT NULL, login TEXT UNIQUE, password TEXT, invitation TEXT UNIQUE, expires INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS rsvp_links(
+    wedding TEXT NOT NULL REFERENCES weddings(id) ON DELETE CASCADE,
+    guest TEXT NOT NULL, hash TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,
+    meal INTEGER NOT NULL, maybe INTEGER NOT NULL, lang TEXT NOT NULL,
+    PRIMARY KEY (wedding,guest)
   );
   CREATE TABLE IF NOT EXISTS member_roles(
     member TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE, role TEXT NOT NULL
@@ -68,7 +75,11 @@ function snapshot(row: Current) {
   const members = member.access.admin
     ? roster.map(r => ({ ...identity(r), role:r.role ?? undefined, expires: r.expires ?? undefined }))
     : member.access.tasks === 'edit' ? roster.filter(r => !r.expires || r.expires > Date.now()).map(r => ({id:r.id,name:r.name})) : []
-  return { member, members, revision: row.revision, data: projectPlan(JSON.parse(row.plan), member) }
+  const invitations = member.access.admin ? {
+    rsvpGuests: db.prepare('SELECT guest,expires FROM rsvp_links WHERE wedding=? AND expires>?').all(row.wedding, Date.now()),
+    rsvpOrigin: origin,
+  } : {}
+  return { ...invitations, member, members, revision: row.revision, data: projectPlan(JSON.parse(row.plan), member) }
 }
 
 function passwordHash(password: string, salt: string) {
@@ -128,6 +139,7 @@ async function authenticate(route: string, body: Body, ip: string, res: ServerRe
       const password = salt + ':' + key.toString('hex')
       if (route === 'create') {
         const plan = parsePlan(JSON.stringify(body.data))
+        for (const task of plan.tasks) delete task.assigneeId
         check(Buffer.byteLength(JSON.stringify(plan)) <= 5 * 1024 * 1024, 413)
         mergePlan(plan, plan, { id: member, name: nameOf(body.name), access: adminAccess })
         const wedding = randomUUID()
@@ -153,17 +165,55 @@ async function authenticate(route: string, body: Body, ip: string, res: ServerRe
   })
 }
 
-async function bodyOf(req: IncomingMessage): Promise<Body> {
+async function bodyOf(req: IncomingMessage, limit = 6 * 1024 * 1024): Promise<Body> {
   let size = 0
   const chunks: Buffer[] = []
   for await (const chunk of req) {
     size += chunk.length
-    check(size <= 6 * 1024 * 1024, 413)
+    check(size <= limit, 413)
     chunks.push(chunk)
   }
   const body = JSON.parse(Buffer.concat(chunks).toString())
   check(body && typeof body === 'object' && !Array.isArray(body))
   return body
+}
+
+// An invitation authorizes one response only, independently of any planner session.
+function reply(body:Body, submit:boolean) {
+  check(typeof body.token==='string' && /^[a-zA-Z0-9_-]{43}$/.test(body.token),410)
+  const link=db.prepare('SELECT * FROM rsvp_links WHERE hash=? AND expires>?').get(digest(body.token),Date.now())
+  check(link,410)
+  const options={meal:!!link.meal,maybe:!!link.maybe,lang:link.lang}
+  if(!submit) return options
+  const status=body.status
+  check(status==='confirmed'||status==='declined'||(options.maybe && status==='pending'))
+  check(Object.keys(body).every(key=>['token','status','meal'].includes(key)))
+  const meal=body.meal
+  check(meal===undefined || (options.meal && status==='confirmed' && typeof meal==='string' && meal.length<=240))
+  const row=db.prepare('SELECT plan FROM weddings WHERE id=?').get(link.wedding)
+  check(row && typeof row.plan==='string',410)
+  const plan=parsePlan(row.plan)
+  const guest=plan.guests.find(g=>g.id===link.guest)
+  check(guest,410)
+  const now=Date.now()
+  guest.status=status
+  guest.rsvpMaybe=status==='pending'?true:undefined
+  guest.updatedAt=now
+  guest.updatedBy='RSVP'
+  if (typeof meal==='string' && meal.trim()) guest.meal=meal.trim()
+  if(status==='declined'){
+    const sizes=partySizes(plan.guests)
+    plan.seatingTables=plan.seatingTables?.map(t=>t.guestIds.includes(guest.id)
+      ? reconcileSeats({...t,guestIds:t.guestIds.filter(id=>id!==guest.id),updatedBy:'RSVP',updatedAt:now},sizes,t) : t)
+  }
+  const answer=options.lang==='de' ? {confirmed:'Ja',declined:'Nein',pending:'Vielleicht'} : {confirmed:'Yes',declined:'No',pending:'Maybe'}
+  plan.activity.unshift({id:randomUUID(),kind:'guest',ts:now,user:'RSVP',message:guest.name+' · '+answer[status]})
+  plan.activity=plan.activity.slice(0,200)
+  const raw=JSON.stringify(plan)
+  check(Buffer.byteLength(raw)<=5*1024*1024,413)
+  db.prepare('UPDATE weddings SET plan=?,revision=revision+1 WHERE id=?').run(raw,link.wedding)
+  db.prepare('DELETE FROM rsvp_links WHERE wedding=? AND guest=?').run(link.wedding,link.guest)
+  return {ok:true}
 }
 
 async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
@@ -176,7 +226,9 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     return snapshot(row)
   }
   check(req.method === 'POST' && req.headers.origin === origin && req.headers['content-type'] === 'application/json', 403)
-  const body = await bodyOf(req)
+  const publicReply = route==='rsvp-info' || route==='rsvp-answer'
+  const body = await bodyOf(req, publicReply ? 4096 : undefined)
+  if (publicReply) return transaction(()=>reply(body,route==='rsvp-answer'))
   if (['create','login','join'].includes(route))
     return authenticate(route, body, req.socket.remoteAddress || '', res, session)
   if (route === 'logout') {
@@ -189,13 +241,31 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL) {
     check(row.id === body.member && row.revision === body.revision, 409)
     let token: string | undefined
     if (route === 'save') {
-      const plan = mergePlan(JSON.parse(row.plan), body.data, identity(row))
+      const before = parsePlan(row.plan)
+      const plan = mergePlan(before, body.data, identity(row))
+      const guests = new Map(plan.guests.map(g=>[g.id,g]))
+      const revoke = db.prepare('DELETE FROM rsvp_links WHERE wedding=? AND guest=?')
+      for (const g of before.guests) {
+        const next=guests.get(g.id)
+        if (!next || next.name!==g.name || next.phone!==g.phone || next.family!==g.family ||
+            next.status!==g.status || (next.plusOne??0)!==(g.plusOne??0) || next.meal!==g.meal)
+          revoke.run(row.wedding,g.id)
+      }
       const serialized = JSON.stringify(plan)
       check(Buffer.byteLength(serialized) <= 5 * 1024 * 1024, 413)
       db.prepare('UPDATE weddings SET plan=? WHERE id=?').run(serialized,row.wedding)
     } else {
       check(identity(row).access.admin, 403)
-      if (route === 'invite') {
+      if (route === 'rsvp-create' || route === 'rsvp-revoke') {
+        check(typeof body.id==='string' && parsePlan(row.plan).guests.some(g=>g.id===body.id))
+        db.prepare('DELETE FROM rsvp_links WHERE wedding=? AND guest=?').run(row.wedding,body.id)
+        if(route==='rsvp-create') {
+          check(typeof body.meal==='boolean' && typeof body.maybe==='boolean' && (body.lang==='en'||body.lang==='de'))
+          token=secret()
+          db.prepare('INSERT INTO rsvp_links(wedding,guest,hash,expires,meal,maybe,lang) VALUES(?,?,?,?,?,?,?)')
+            .run(row.wedding,body.id,digest(token),Date.now()+90*day,Number(body.meal),Number(body.maybe),body.lang)
+        }
+      } else if (route === 'invite') {
         // Reserve a place for each unexpired invitation within this write transaction.
         const count=db.prepare('SELECT count(*) AS n FROM members WHERE wedding=? AND id<>? AND (expires IS NULL OR expires>?)')
           .get(row.wedding,row.id,Date.now())
@@ -249,12 +319,13 @@ createServer(async (req,res) => {
       res.end(JSON.stringify(await api(req,res,url)))
       return
     }
+    if(url.pathname==='/rsvp') res.setHeader('X-Robots-Tag','noindex, nofollow')
     // Only the planner shell can be embedded by its own mobile preview.
     const shell=url.pathname==='/' || url.pathname==='/index.html'
     if(shell) res.setHeader('X-Frame-Options','SAMEORIGIN')
     if (vite) return vite.middlewares(req,res)
     res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors " + (shell ? "'self'" : "'none'"))
-    const path = url.pathname === '/' ? '/index.html' : url.pathname
+    const path = url.pathname === '/' || url.pathname === '/rsvp' ? '/index.html' : url.pathname
     check(/^\/(index\.html|sw\.js|manifest\.webmanifest|estate\.svg|(?:icons|assets)\/[\w.-]+)$/.test(path) && mime[extname(path)],404)
     res.setHeader('Content-Type',mime[extname(path)])
     res.end(readFileSync('dist'+path))
