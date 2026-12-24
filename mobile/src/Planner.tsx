@@ -1,6 +1,6 @@
 import GlassDock, { glassAvailable, type DockState } from './GlassDock'
 import { useEffect, useRef, useState } from 'react'
-import { Alert, BackHandler, Linking, View } from 'react-native'
+import { Alert, BackHandler, Linking, Platform, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { WebView } from 'react-native-webview'
@@ -46,7 +46,6 @@ function Screen({demo,restart}:{demo:boolean;restart:(demo:boolean)=>void}) {
       web.current?.injectJavaScript("window.dispatchEvent(new Event('planner-back'));true")
       return true
     })
-    web.current?.injectJavaScript("window.dispatchEvent(new Event('focus'));true")
     return () => sub.remove()
   },[chrome.detail,chrome.modal])
 
@@ -65,6 +64,15 @@ function Screen({demo,restart}:{demo:boolean;restart:(demo:boolean)=>void}) {
       case 'restart':
         restart(!!msg.demo)
         break
+      case 'invitation': {
+        const phone=String(msg.phone).replace(/[^+0-9]/g,'')
+        const text=encodeURIComponent(msg.text)
+        const url=msg.channel==='sms'
+          ? 'sms:'+phone+(Platform.OS==='ios'?'&':'?')+'body='+text
+          : 'whatsapp://send?'+(phone.startsWith('+')?'phone='+phone.slice(1)+'&':'')+'text='+text
+        void Linking.openURL(url).catch(()=>Alert.alert(chrome.lang==='de'?'App nicht verfügbar. Bitte kopiere den Link.':'App unavailable. Please copy the link.'))
+        break
+      }
       case 'share':
         void share(msg.text,msg.format === 'ics').then(() => {
           if (msg.reset) web.current?.injectJavaScript("window.dispatchEvent(new Event('backup-returned'));true")
@@ -87,6 +95,7 @@ function Screen({demo,restart}:{demo:boolean;restart:(demo:boolean)=>void}) {
       onOpenWindow={({nativeEvent:{targetUrl}}) => {
         if (/^(https?:|tel:|mailto:)/i.test(targetUrl)) void Linking.openURL(targetUrl)
       }}
+      onRenderProcessGone={()=>restart(demo)}
       onContentProcessDidTerminate={() => web.current?.reload()}
       keyboardDisplayRequiresUserAction={false} />
     {glassAvailable && chrome.ready && !chrome.modal && dock && <GlassDock dock={dock} choose={index=>

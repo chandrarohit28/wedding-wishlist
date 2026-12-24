@@ -1,8 +1,8 @@
-import type { Access, Member } from './access'
+import type { Access, Member, WeddingRole } from './access'
 import type { AppData } from './types'
 
-export type Person = { id: string; name: string; expires?: number; access?: Access }
-export type Snapshot = { member: Member; members: Person[]; data: AppData; revision: number }
+export type Person = { role?:WeddingRole; id: string; name: string; expires?: number; access?: Access }
+export type Snapshot = { rsvpGuests?:{guest:string;expires:number}[]; rsvpOrigin?:string; member: Member; members: Person[]; data: AppData; revision: number }
 
 export class ApiError extends Error {
   constructor(public status: number) { super(String(status)) }

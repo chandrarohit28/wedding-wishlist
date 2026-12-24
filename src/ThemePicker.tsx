@@ -1,4 +1,3 @@
-import { native } from './native'
 import { useEffect, useState } from 'react'
 import { Palette } from 'lucide-react'
 import { useStore } from './store'
@@ -8,7 +7,8 @@ export default function ThemePicker() {
   const [theme, setTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('wedding-theme')
-      if (saved === 'garden' || saved === 'cherry' || (native && (saved === 'orange' || saved === 'pink'))) return saved
+      if (saved === 'orange' || saved === 'pink') return 'bouquet'
+      if (saved === 'garden' || saved === 'cherry' || saved === 'bouquet') return saved
     } catch { /* Optional preference */ }
     return 'chateau'
   })
@@ -24,7 +24,7 @@ export default function ThemePicker() {
       <option value="chateau">Château</option>
       <option value="cherry">{lang === 'de' ? 'Rosé' : 'Rose'}</option>
       <option value="garden">{lang === 'de' ? 'Garten' : 'Garden'}</option>
-      {native && <><option value="orange">Orange</option><option value="pink">Pink</option></>}
+      <option value="bouquet">Orange &amp; Pink</option>
     </select>
   </label>
 }

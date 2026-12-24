@@ -120,3 +120,26 @@
 .candidates span {overflow-wrap:anywhere; text-align:left}
 .candidates b {color:var(--accent); flex-shrink:0}
 .moment label {flex:1; min-width:0}
+
+/* Marigold and fuchsia on warm ivory. Keep bright petals off small text. */
+:root[data-theme=bouquet] {
+  --bg:#fff8f1; --card:#fffefd; --paper:#fffaf6; --ink:#45192a;
+  --ink-2:#693747; --ink-3:#865063; --line:#f4d5ca;
+  --accent:#b50b50; --accent-deep:#850836; --accent-soft:#ffe1ed;
+  --orange:#ff781b; --pink:#dc125d; --pink-deep:#a40843; --pink-soft:#ffdeeb;
+  --rail:#961340; --grad:linear-gradient(112deg,#ff861b 5%,#ff5526 42%,#eb1167 90%);
+}
+[data-theme=bouquet] .app .btn.primary {
+  background:linear-gradient(110deg,#b73a02,#c70b58);color:white;border-color:transparent;
+}
+[data-theme=bouquet] .app :is(.progress-fill,.pay-bar-fill,.flourish::before,.flourish::after) {background:var(--grad)}
+[data-theme=bouquet] .app .wordmark svg,
+[data-theme=bouquet] .app .ledger button svg:first-child {color:#eb5704}
+[data-theme=bouquet] .app .budget-head,
+[data-theme=bouquet] .app .space-row[aria-current],
+[data-theme=bouquet] .app .section-marker,
+[data-theme=bouquet] .app .quick-nav button[aria-current] {
+  background:linear-gradient(115deg,#ffd39d,#ffdeec);color:var(--accent-deep);
+}
+[data-theme=bouquet] .app .app-header {border-image:var(--grad) 1;border-bottom-width:3px}
+[data-theme=bouquet] .app .idea-button {background:#ffe5c5;color:#8f3304;border-color:#ffbf88}

@@ -37,6 +37,10 @@ export function partySize(g: Guest) {
   return 1 + (g.plusOne ?? 0)
 }
 
+export function awaitingReply(guests:Guest[]) {
+  return guests.reduce((n,g)=>n+(!g.rsvpMaybe && (g.status==='pending'||g.status==='invited') ? partySize(g) : 0),0)
+}
+
 export function partySizes(guests: Guest[]) {
   return new Map(guests.map(g => [g.id, partySize(g)]))
 }

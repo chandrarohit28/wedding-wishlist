@@ -19,7 +19,7 @@ export function timeAgo(ts: number, lang: Lang): string {
   const h = Math.floor(m / 60)
   if (h < 24) return de ? `vor ${h} Std.` : `${h} h ago`
   const d = Math.floor(h / 24)
-  if (d < 7) return de ? `vor ${d} Tag(en)` : `${d} d ago`
+  if (d < 7) return de ? (d === 1 ? 'vor einem Tag' : `vor ${d} Tagen`) : `${d} d ago`
   return new Date(ts).toLocaleDateString(de ? 'de-DE' : 'en-GB', { day: '2-digit', month: 'short' })
 }
 

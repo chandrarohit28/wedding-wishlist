@@ -36,6 +36,49 @@ function edit(access: Partial<Access>, change: (draft: AppData) => void) {
 }
 
 describe('member permissions', () => {
+  const contacts: AppData = {
+    ...plan,
+    guests: [
+      { ...plan.guests[0], phone: '+12025550123' },
+      { ...plan.guests[0], id: 'duplicate-name', phone: '+12025550124' },
+    ],
+  }
+  it('only exposes phone numbers to the owner, regardless of seating permissions', () => {
+    expect(projectPlan(contacts,member(adminAccess)).guests).toEqual(contacts.guests)
+    for (const guests of ['read','edit'] as const) {
+      for (const seating of ['none','read','edit'] as const) {
+        const who = member({ guests,seating })
+        const view = projectPlan(contacts,who)
+        expect(view.guests).toHaveLength(2)
+        expect(JSON.stringify(view)).not.toContain('1202555012')
+        expect(view.guests[0].table).toBe(seating === 'none' ? undefined : 'secret')
+      }
+    }
+  })
+
+  it('keeps hidden contacts with the correct person after reordering and attendance edits', () => {
+    const who = member({ guests:'edit' })
+    const view = structuredClone(projectPlan(contacts,who))
+    view.guests.reverse()
+    view.guests[0].status = 'declined'
+    const saved = mergePlan(contacts,view,who)
+    expect(saved.guests[0]).toMatchObject({id:'duplicate-name', phone:'+12025550124',status:'declined'})
+    expect(saved.guests[1]).toEqual(contacts.guests[0])
+    expect(JSON.stringify(projectPlan(saved,who))).not.toContain('1202555012')
+  })
+
+  it('never applies a hidden contact to a different guest or lets helpers supply a number', () => {
+    const who = member({ guests:'edit',seating:'edit' })
+    const view = structuredClone(projectPlan(contacts,who))
+    view.guests[0].name='Replacement'
+    view.guests[1].id='new-person'
+    delete view.guests[1].table
+    expect(mergePlan(contacts,view,who).guests.every(g=>g.phone===undefined)).toBe(true)
+    view.guests[0].phone='+12025550111'
+    expect(()=>mergePlan(contacts,view,who)).toThrow()
+    expect(contacts.guests[0].phone).toBe('+12025550123')
+  })
+
   it('only accepts well-formed non-admin grants with the roster required by seating', () => {
     expect(parseAccess(defaultAccess)).toEqual(defaultAccess)
     for (const raw of [adminAccess, null, {}, { ...defaultAccess, budget: 'true' },
