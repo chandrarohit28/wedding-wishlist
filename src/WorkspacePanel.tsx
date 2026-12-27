@@ -1,8 +1,10 @@
+import Spaces, { WeddingRoleField } from './Spaces'
+import { demo } from './demo'
 import { native, reloadPlanner } from './native'
 import { useState } from 'react'
 import { Copy, UserPlus } from 'lucide-react'
 import { useStore } from './store'
-import { defaultAccess, type Access } from './access'
+import { defaultAccess, roles, helperLimit, type Access } from './access'
 import { ApiError, request } from './workspace'
 import { downloadPlan } from './persistence'
 
@@ -16,6 +18,7 @@ function message(e: unknown, de: boolean) {
     case 409: return de ? 'Benutzername vergeben oder Plan geändert. Bitte prüfen.' : 'Username taken or plan changed. Check and try again.'
     case 410: return de ? 'Einladung abgelaufen oder bereits genutzt.' : 'This invitation has expired or was already used.'
     case 413: return de ? 'Plan ist zu groß.' : 'This plan is too large to share.'
+    case 422: return de?'Alle fünf Plätze sind belegt.':'All five places are taken.'
     case 429: return de ? 'Zu viele Versuche. Bitte eine Minute warten.' : 'Too many attempts. Wait a minute.'
     case 400: return de ? 'Eingaben und Tischkapazitäten prüfen.' : 'Check your details and table capacities.'
     default: return de ? 'Server nicht verfügbar. Verbindung prüfen.' : 'Workspace server unavailable. Check your connection.'
@@ -49,7 +52,7 @@ export function Credentials({ mode }: { mode: 'create' | 'join' | 'login' }) {
       }
       await request(mode, {
         login: form.get('login'), password: form.get('password'),
-        ...(mode === 'create' ? { data, name: userName } : mode === 'join' ? { token } : {}),
+        ...(mode === 'create' ? { data, name: userName, role:form.get('role') } : mode === 'join' ? { token } : {}),
       })
       if (!native) history.replaceState(null, '', '/')
       reloadPlanner()
@@ -63,7 +66,9 @@ export function Credentials({ mode }: { mode: 'create' | 'join' | 'login' }) {
     {mode === 'create' && <p>{de
       ? 'Du wirst Admin. Der aktuelle Plan inklusive Gästedaten und Verlauf wird auf diesen Server kopiert. Die lokale Kopie bleibt separat in diesem Browser.'
       : 'You’ll be the admin. This uploads your plan, including guests and history, to this server. Your local copy remains separate in this browser.'}</p>}
-    {mode !== 'login' && <p>{de ? 'Lege einen eigenen Zugang für diese Hochzeit an. Bitte die Zugangsdaten sicher aufbewahren. Es gibt keine Passwortwiederherstellung.' : 'Create a login for this wedding. Keep your credentials safe. Password recovery is unavailable.'}</p>}
+    {mode === 'create' && <WeddingRoleField/>}
+    {mode === 'join' && <p>{de?'Wähle einen Zugang für diese Hochzeit.':'Choose a new login for this wedding.'}</p>}
+    {mode === 'create' && <p>{de ? 'Sichere dein Passwort, es gibt noch keine Wiederherstellung. Geplante Personen müssen separat eingeladen werden.' : 'Keep your password safe. Recovery is unavailable. Invite planned members separately.'}</p>}
     <label className="field"><span>{de ? 'Benutzername' : 'Username'}</span>
       <input name="login" autoComplete="username" required pattern="[a-zA-Z0-9._\-]{3,48}" placeholder="alex_28" />
       <small>{de ? '3–48 Zeichen' : '3–48 characters'} · A–Z, 0–9, . _ -</small>
@@ -83,11 +88,17 @@ function Rights({ value, change }: { value: Access; change: (rights: Access) => 
   const { lang, t } = useStore()
   const de = lang === 'de'
   const options = { none: de ? 'Ausgeblendet' : 'Hidden', read: de ? 'Lesen' : 'View', edit: de ? 'Bearbeiten' : 'Edit' }
-  return <div className="rights">
+  return <>
+    <div className="access-presets">
+      <button type="button" className="btn sm" onClick={()=>change({...defaultAccess,tasks:'assigned-edit'})}>{de?'Nur eigene Aufgaben':'Assigned tasks only'}</button>
+      <button type="button" className="btn sm" onClick={()=>change({...defaultAccess,tasks:'edit',vendors:'edit'})}>{de?'Aufgaben & Anbieter':'Tasks & vendors'}</button>
+    </div>
+    <div className="rights">
     {(['tasks','payments','vendors','guests','seating'] as const).map(key =>
-      <label className="field" key={key}><span>{t(key)}</span>
+      <label className="field" key={key}><span>{key==='payments'?'Budget':t(key)}</span>
         <select value={value[key]} onChange={event => {
           const next = { ...value, [key]: event.target.value }
+          if (key === 'payments') next.budget=next.payments!=='none'
           if (key === 'guests' && next.guests === 'none') next.seating = 'none'
           if (key === 'seating' && next.seating !== 'none' && next.guests === 'none') next.guests = 'read'
           change(next)
@@ -99,11 +110,11 @@ function Rights({ value, change }: { value: Access; change: (rights: Access) => 
           </>}
         </select>
       </label>)}
-    <label><input type="checkbox" checked={value.budget} onChange={e => change({...value, budget:e.target.checked})} />
-      {de ? 'Gesamtbudget anzeigen' : 'Show total budget'}</label>
+    {value.budget!==(value.payments!=='none') && <label><input type="checkbox" checked={value.budget} onChange={e => change({...value, budget:e.target.checked})} />
+      {de ? 'Gesamtbudget anzeigen' : 'Show total budget'}</label>}
     <small>{de ? 'Eigene Aufgaben erlauben nur Status und Notizen. Der Sitzplan benötigt Lesezugriff auf Gäste. Zahlungen zeigen Einzelbeträge. Anbieterzugriff umfasst Kontakte und Vertragslinks.' :
       'Assigned updates cover status and notes only. Seating requires guest access. Payments show costs and totals. Vendor access includes contacts and contract links.'}</small>
-  </div>
+  </div></>
 }
 
 export default function WorkspacePanel() {
@@ -117,7 +128,9 @@ export default function WorkspacePanel() {
   const [working, setWorking] = useState(false)
   const disabled = busy || working
   const person = members.find(m => m.id === editing)
-  const add = de ? 'Person einladen' : 'Invite someone'
+  const local=!memberId && !demo
+  const count=members.filter(m=>m.id!==memberId && (!m.expires || m.expires>Date.now())).length
+  const add = local ? (de?'Person hinzufügen':'Add person') : de ? 'Person einladen' : 'Invite someone'
   async function submit(route: string, args: object) {
     setError('')
     setWorking(true)
@@ -130,18 +143,23 @@ export default function WorkspacePanel() {
     finally { setWorking(false) }
   }
 
-  if (!memberId) return <>
+  if (!memberId && !local) return <>
     <Credentials mode="create" />
     <details><summary>{de ? 'Bestehender Zugang' : 'Already have a login?'}</summary><Credentials mode="login" /></details>
   </>
   return <section className="workspace">
-    <h2>{de ? 'Geteilter Plan' : 'Shared workspace'}</h2>
+    {!editing && <Spaces/>}
+    {local && <p>{de?'Nur auf diesem Gerät. Lege Rollen und Rechte fest. Es werden keine Einladungen verschickt.':'On this device only. Plan roles and access here. No invitations are sent.'}</p>}
+    {local && !editing && (!native || native.online) && <details open={!native}><summary>{de?'Plan teilen oder anmelden':'Share this plan or sign in'}</summary>
+      <Credentials mode="create"/><details><summary>{de?'Bestehender Zugang':'Already have a login?'}</summary><Credentials mode="login"/></details>
+    </details>}
+    <h3>{de?'Team & Rechte':'Team & access'}</h3>
     {access.admin ? <>
-      <p>{de ? 'Nur du siehst Aktivitäten und verwaltest Zugänge. Weise Aufgaben über das Feld Teammitglied zu.' : 'Only you can see activity and manage access. Assign tasks using the Team member field.'}</p>
+      {!local && <p>{de ? 'Nur du siehst Aktivitäten und verwaltest Zugänge. Weise Aufgaben über das Feld Teammitglied zu.' : 'Only you can see activity and manage access. Assign tasks using the Team member field.'}</p>}
       {!editing && <>
         {members.map(m => <div key={m.id} className="person">
           <div><b>{m.name}{members.some(other => other.id !== m.id && other.name === m.name) ? ' · ' + m.id.slice(0,6) : ''}</b>
-            <small>{m.id === memberId ? 'Admin' : m.expires ? m.expires <= Date.now() ? (de ? 'Abgelaufen' : 'Expired') :
+            <small>{m.role && roles[m.role][de?0:1]+' · '}{local ? (de?'Geplant':'Planned') : m.id === memberId ? 'Admin' : m.expires ? m.expires <= Date.now() ? (de ? 'Abgelaufen' : 'Expired') :
               (de ? 'Eingeladen' : 'Invited') : (de ? 'Mitglied' : 'Member')}</small>
           </div>
           {m.id !== memberId && m.access && <button className="btn sm" onClick={() => {
@@ -156,25 +174,28 @@ export default function WorkspacePanel() {
             catch { setError(de ? 'Link manuell kopieren.' : 'Select and copy the link manually.') }
           }}><Copy size={14} /> {copied ? '✓' : de ? 'Kopieren' : 'Copy'}</button>
         </div>}
-        <button className="btn primary" onClick={() => {
-          setEditing('new'); setRights(defaultAccess); setError(''); setLink('')
+        <p>{count} / {helperLimit} {de?'Plätze belegt':'places taken'}</p>
+        <button className="btn primary" disabled={disabled || count>=helperLimit} onClick={() => {
+          setEditing('new'); setRights({...defaultAccess,tasks:'assigned-edit'}); setError(''); setLink('')
         }}><UserPlus size={16}/> {add}</button>
       </>}
       {editing && <form onSubmit={e => {
         e.preventDefault()
-        if (person) void submit('rights', { id: person.id, access: rights })
-        else if (editing === 'new') void submit('invite', { name: new FormData(e.currentTarget).get('name'), access: rights })
+        const role=new FormData(e.currentTarget).get('role')
+        if (person) void submit('rights', { id: person.id, access: rights, role })
+        else if (editing === 'new') void submit('invite', { name: new FormData(e.currentTarget).get('name'), access: rights, role })
       }}>
         {person ? <h3>{person.name}</h3> : <label className="field"><span>{de ? 'Name der Person' : 'Invitee name'}</span>
           <input name="name" required maxLength={30} pattern=".*\S.*" />
         </label>}
+        <WeddingRoleField initial={person?.role ?? 'friend'}/>
         <Rights value={rights} change={setRights} />
         <div className="form-actions">
           {person && <button type="button" className="btn danger" disabled={disabled} onClick={() => {
             if (confirm(de ? 'Zugriff sofort entfernen und Aufgaben freigeben?' : 'Revoke access immediately and unassign their tasks?')) void submit('remove', {id:person.id})
           }}>{de ? 'Entfernen' : 'Revoke'}</button>}
           <button type="button" className="btn" onClick={() => setEditing('')}>{t('cancel')}</button>
-          <button className="btn primary" disabled={disabled}>{person ? t('save') : de ? 'Link erstellen' : 'Create link'}</button>
+          <button className="btn primary" disabled={disabled}>{person || local ? t('save') : de ? 'Link erstellen' : 'Create link'}</button>
         </div>
       </form>}
     </> : <>
@@ -182,7 +203,7 @@ export default function WorkspacePanel() {
       <fieldset disabled><Rights value={access} change={() => {}} /></fieldset>
     </>}
     {error && <p role="alert">{error}</p>}
-    {!editing && <div className="workspace-footer">
+    {!editing && !local && <div className="workspace-footer">
       {access.admin && <button className="btn sm" onClick={() => downloadPlan(JSON.stringify(data))}>
         {de ? 'Sicherung herunterladen' : 'Download backup'}
       </button>}

@@ -28,7 +28,12 @@ type Filter = 'all' | 'open' | 'done' | 'overdue' | 'important' | 'unassigned' |
 
 export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
   const { data, t, lang, dispatch, userName } = useStore()
-  const categories = useMemo(() => categoriesFor(data.tasks,data.sections), [data.tasks,data.sections])
+  const categories = useMemo(() => {
+    const catalog = categoriesFor(data.tasks,data.sections)
+    if (!native) return catalog
+    const used = new Set(data.tasks.map(task => task.category))
+    return catalog.filter(category => used.has(category.id))
+  }, [data.tasks,data.sections])
   const [cat, setCat] = useState<CategoryId | 'all'>('all')
   const [filter, setFilter] = useState<Filter>('all')
   const [toolsOpen, setToolsOpen] = useState(!native)
@@ -192,13 +197,13 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         <h2 className="view-title">{!native && !choosing && cat!=='all' ? chapter : t('tasks')}</h2>
         {!choosing && (native || cat!=='all') && !showForm &&
           <button className="btn primary" onClick={()=>{setEditingId(null);setShowForm(true)}}>{native?<><Plus size={17}/>{de?'Aufgabe':'Task'}</>:'+ '+t('addTask')}</button>}
+        {native && !showForm && <Templates key={cat} chapter={cat==='all'?'starter':cat} onAdded={()=>openChapter('all')}/>}
         <div className="task-tools">
           {(native ? choosing : !!total || cat!=='all') && <button className="btn" onClick={()=>{
             setChooser(!chooser)
             setShowForm(false)
             setEditingId(null)
           }}>{choosing ? (de?'Zurück':'Back') : native ? (de?'Bereiche':'Sections') : (de?'Kapitel wählen':'Choose a chapter')}</button>}
-          {native && !showForm && <Templates key={cat} chapter={cat==='all'?'starter':cat} onAdded={()=>openChapter(cat)}/>}
           {!native && !choosing && cat!=='all' && !showForm && <>
             {hasIdeas && <button className="btn" onClick={()=>ideas.current?.showModal()}>
               {de?'Ideen':'Ideas'}
@@ -206,7 +211,7 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
           </>}
         </div>
       </div>
-      {!choosing && !showForm && <div ref={bar} className="chapter-bar" role="group" aria-label={t('category')}>
+      {!choosing && !showForm && (!native || total>0) && <div ref={bar} className="chapter-bar" role="group" aria-label={t('category')}>
         {native && <span className="section-marker" ref={marker} aria-hidden/>}
         {(native || !!total) && <button aria-pressed={cat==='all'} onClick={()=>openChapter('all')}>
           {de?'Alle Aufgaben':'All tasks'}<ChapterCount tasks={data.tasks}/>
@@ -214,7 +219,6 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
         {categories.map(c=><button key={c.id} aria-pressed={cat===c.id} onClick={()=>openChapter(c.id)}>
           <span>{c[lang]}</span><ChapterCount tasks={data.tasks.filter(task=>task.category===c.id)} />
         </button>)}
-        {native && <button className="new-section" onClick={()=>setChooser(true)}><Plus size={15}/>{de?'Bereich':'Section'}</button>}
       </div>}
       {choosing ? <section className="chapters">
         <h3><BookOpen size={22} /> {de ? 'Wählt ein Kapitel' : 'Choose a chapter'}</h3>
@@ -265,9 +269,9 @@ export default function Tasks({ focus }: { focus?: TaskFocus | null }) {
       </datalist>
 
       <div key={'results-'+cat} className={native ? 'task-results '+(direction===1?'forward':'backward') : 'web-task-results'}>
-      {native && !showForm && <h3 aria-live="polite">{cat==='all'?(de?'Alle Aufgaben':'All tasks'):chapter}</h3>}
+      {native && total>0 && !showForm && <h3 aria-live="polite">{cat==='all'?(de?'Alle Aufgaben':'All tasks'):chapter}</h3>}
       {!showForm && !chapterTasks.length && <p className="empty">
-        {de?'Hier ist noch nichts geplant. Füge deine erste Aufgabe hinzu.':'This chapter is empty. Add your first task to get started.'}
+        {native ? (de?'Erstelle eine Aufgabe oder wähle unter Ideen eine Kategorie und passende Aufgaben aus.':'Add a task or open Ideas to choose a category and its tasks.') : de?'Hier ist noch nichts geplant. Füge deine erste Aufgabe hinzu.':'This chapter is empty. Add your first task to get started.'}
       </p>}
       {!showForm && !!chapterTasks.length && <>
       {native && <button className="task-options" aria-expanded={toolsOpen}
@@ -675,7 +679,7 @@ function useCategoryField(initial: CategoryId) {
   const match = categories.find(c => c[lang].toLowerCase() === clean.toLowerCase())
   const category: CategoryId | undefined = choice !== 'new' ? choice
     : clean ? match?.id ?? `custom:${clean}` : undefined
-  const label = lang === 'de' ? 'Neues Kapitel' : 'New chapter'
+  const label = native ? (lang === 'de' ? 'Neue Kategorie' : 'New category') : lang === 'de' ? 'Neues Kapitel' : 'New chapter'
   const categoryField = <div className="field">
     <label className="field">
       <span>{t('category')}</span>

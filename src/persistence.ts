@@ -3,7 +3,19 @@ import { validOutline } from './floor'
 import { CATEGORIES, buildSeedData } from './seed'
 import { TASK_STATUSES, VENDOR_STAGES, type AppData, type Footprint, type SeatingTable, type Task } from './types'
 
-export const DATA_KEY = 'wedding-data-v1'
+export const defaultSpace='wedding-data-v1'
+export const spacePrefix=defaultSpace+':'
+export const activeSpace='wishlist-current-space'
+// Capture once per document so switching spaces never redirects a different tab's pending writes.
+function currentSpace(){
+  if(typeof window==='undefined') return defaultSpace
+  try {
+    const key=localStorage.getItem(activeSpace)
+    if(key?.startsWith(spacePrefix) && localStorage.getItem(key)!==null) return key
+  } catch { /* loadPlan handles unavailable storage */ }
+  return defaultSpace
+}
+export const DATA_KEY = currentSpace()
 export const NAME_KEY = 'wedding-user-name'
 function migrate(data: AppData): AppData {
   // Older saved versions may lack guests/settings (e.g. pre-v2 schema).
@@ -190,7 +202,10 @@ export function parsePlan(raw: string, mode: 'backup' | 'submission' = 'backup')
   for (const g of data.guests ?? []) {
     check(g.family === undefined || (typeof g.family === 'string' && g.family.trim() && g.family.length <= 80))
     check(g.child === undefined || typeof g.child === 'boolean')
-    fields(g, 'id child family name plusOne status meal table notes updatedAt updatedBy')
+    check(g.phone === undefined || (typeof g.phone === 'string' && g.phone.length<=32 &&
+      /^\+?\d{5,15}$/.test(g.phone.replace(/[ ()-]/g,''))))
+    check(g.rsvpMaybe === undefined || (g.rsvpMaybe === true && g.status==='pending'))
+    fields(g, 'id rsvpMaybe phone child family name plusOne status meal table notes updatedAt updatedBy')
     check(typeof g.name === 'string' && g.name.trim() && strings(g.meal, g.table, g.notes))
     check(['declined', 'confirmed', 'invited', 'pending'].includes(g.status))
     check(g.plusOne === undefined || (Number.isInteger(g.plusOne) && g.plusOne >= 0 && g.plusOne <= 59))

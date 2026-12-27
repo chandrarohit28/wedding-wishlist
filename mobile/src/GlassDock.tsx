@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Animated, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { type ComponentRef, useEffect, useRef, useState } from 'react'
+import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { SymbolView } from 'expo-symbols'
 
@@ -11,30 +11,47 @@ const symbols={
 export type DockState={items:{id:keyof typeof symbols;label:string}[];selected:number;accent:string}
 
 export default function GlassDock({dock,choose}:{dock:DockState;choose:(index:number)=>void}) {
-  const [keyboard,setKeyboard]=useState(false)
+  const row=useRef<ComponentRef<typeof View>>(null)
+  const [left,setLeft]=useState(0)
   const [width,setWidth]=useState(0)
-  const reduce=useRef(false)
+  const [reduce,setReduce]=useState(false)
   const [position]=useState(()=>new Animated.Value(0))
   const cell=width/dock.items.length
   useEffect(()=>{
-    void AccessibilityInfo.isReduceMotionEnabled().then(value=>{reduce.current=value})
+    void AccessibilityInfo.isReduceMotionEnabled().then(setReduce)
     const subscriptions=[
-      Keyboard.addListener('keyboardWillShow',()=>setKeyboard(true)),
-      Keyboard.addListener('keyboardWillHide',()=>setKeyboard(false)),
-      AccessibilityInfo.addEventListener('reduceMotionChanged',value=>{reduce.current=value}),
+      AccessibilityInfo.addEventListener('reduceMotionChanged',setReduce),
     ]
     return ()=>subscriptions.forEach(x=>x.remove())
   },[])
   useEffect(()=>{
     const target=cell*dock.selected
-    if(reduce.current) {position.setValue(target);return}
+    if(reduce) {position.setValue(target);return}
     const motion=Animated.spring(position,{toValue:target,damping:26,stiffness:260,mass:1,useNativeDriver:true})
     motion.start()
     return ()=>motion.stop()
-  },[cell,dock.selected,position])
-  if(keyboard) return null
+  },[cell,dock.selected,position,reduce])
+  // Keep the dock mounted behind the iOS keyboard. WillHide can be missed
+  // when the app is backgrounded or the keyboard is dismissed interactively.
+  const indexAt=(x:number)=>Math.min(dock.items.length-1,Math.max(0,(x-left)/cell-.5))
+  const pan=PanResponder.create({
+    onMoveShouldSetPanResponderCapture:(_,g)=>cell>0 && Math.abs(g.dx)>6 && Math.abs(g.dx)>Math.abs(g.dy),
+    onPanResponderGrant:()=>position.stopAnimation(),
+    onPanResponderMove:(_,g)=>{
+      if(!reduce) position.setValue(cell*indexAt(g.moveX))
+    },
+    onPanResponderTerminate:()=>position.setValue(cell*dock.selected),
+    onPanResponderRelease:(_,g)=>{
+      const index=Math.round(indexAt(g.moveX))
+      if(index===dock.selected || index===dock.items.length-1) position.setValue(cell*dock.selected)
+      choose(index)
+    },
+  })
   return <GlassView style={styles.glass} glassEffectStyle="regular" colorScheme="light" isInteractive>
-    <View style={styles.row} onLayout={event=>setWidth(event.nativeEvent.layout.width)}>
+    <View ref={row} style={styles.row} {...pan.panHandlers} onLayout={event=>{
+      setWidth(event.nativeEvent.layout.width)
+      row.current?.measureInWindow(setLeft)
+    }}>
       <Animated.View pointerEvents="none" style={[styles.indicator,{width:cell,backgroundColor:dock.accent,
         transform:[{translateX:position}]}]}/>
       {dock.items.map(({id,label},i)=>{

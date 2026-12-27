@@ -5,8 +5,12 @@ From the repository root, install both dependency sets on a clean checkout.
 ```sh
 npm ci
 npm --prefix mobile ci
-npm --prefix mobile start
+npm --prefix mobile start -- --go
 ```
+
+For later sessions run only the last command from the repository root. In Windows PowerShell, use `npm.cmd` if script execution is disabled. Put the phone and computer on the same Wi-Fi and scan the terminal QR with the iPhone camera or Expo Go on Android. Keep the terminal open. Press **r** to reload or **Ctrl+C** to stop. After changes to shared screens, run `node tools/mobile.mjs` before reloading.
+
+[See the illustrated walkthrough](../README.md#try-the-mobile-app). [Guest invitations and privacy](../README.md#invite-a-guest) covers the separate, single-use QR code for each guest.
 
 Open the Expo project on a compatible device. Select **Explore a sample wedding** or **Beispielhochzeit ansehen** on the welcome screen for the existing 120-guest example. Demo edits last until you exit the demo or restart the app. A new local plan starts with the form below the sample link.
 
@@ -14,9 +18,9 @@ Open the Expo project on a compatible device. Select **Explore a sample wedding*
 
 Expo Router hosts a single planner WebView. The drawer and shortcut bar share the same live plan. Swipe from the left edge or choose All to open the drawer. Customize shortcuts stores three choices on the device. Demo edits last until restart. Device plans use WebView storage, separate from Safari and Expo Go installations on other phones. Back up the plan before changing the workspace origin.
 
-The current screen sends language, theme, permissions, modal visibility and shortcuts to the Expo layout. Unchanged tabs stay mounted. Saved changes invalidate other tabs, so switching back can reset scroll position, filters and unfinished form edits. Demo snapshots stay in memory. Device plans use WebView storage, separate from Safari, Chrome and the PWA. To transfer an existing local wedding, download a backup in the web planner and restore it from Settings on the phone.
+The current screen sends language, theme, permissions, modal visibility and shortcuts to the Expo layout. Switching sections can reset scroll position, filters and unfinished edits. Demo snapshots stay in memory. Device plans use WebView storage, separate from Safari, Chrome and the PWA. To transfer an existing local wedding, download a backup in the web planner and restore it from Settings on the phone.
 
-Local and demo modes are available by default. To enable sign-in and Team, set EXPO_PUBLIC_WORKSPACE_ORIGIN in mobile/.env.local to the trusted HTTPS origin running the existing WishList server and restart Expo. The origin also scopes device storage. Back up a local plan before changing it. Paste the invitation URL in **Sign in → Join with an invitation**. Opening an HTTPS invitation outside the app still uses the web experience. No deployment, production domain, app signing or store submission is included. Confirm the provisional app identifier app.wishlist.wedding before distribution.
+Local and demo modes are available by default. To enable sign-in, online sharing and live RSVP links, set EXPO_PUBLIC_WORKSPACE_ORIGIN in mobile/.env.local to the trusted HTTPS origin running the existing WishList server and restart Expo. The origin also scopes device storage. Back up a local plan before changing it. Paste the invitation URL in **Sign in → Join with an invitation**. Opening an HTTPS invitation outside the app still uses the web experience. No deployment, production domain, app signing or store submission is included. Confirm the provisional app identifier app.wishlist.wedding before distribution.
 
 ## Verification
 
@@ -40,7 +44,7 @@ Before release, check drawer and shortcut selection and safe areas on iPhone and
 
 ## Screen review
 
-The app supports Château, Rose, Garden, Orange and Pink. Transitions respect reduced motion.
+The app supports Château, Rose, Garden and Orange & Pink. Transitions respect reduced motion.
 
 | Screen | Flag and change |
 | --- | --- |

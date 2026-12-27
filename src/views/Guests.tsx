@@ -1,3 +1,4 @@
+import Invitation from './Invitation'
 import Ideas from './Ideas'
 import { native } from '../native'
 import BulkDelete from './BulkDelete'
@@ -6,7 +7,7 @@ import { familyGroups, familyKey, householdName } from '../families'
 import { useSort } from './Sort'
 import GuestTree from './GuestTree'
 import { Trash2, UserRound, UsersRound } from 'lucide-react'
-import { assignMap, freeSeats, partySize, partySizes, uid } from '../seating'
+import { assignMap, awaitingReply, freeSeats, partySize, partySizes, uid } from '../seating'
 import './guests.css'
 import { useStore } from '../store'
 import type { Guest, GuestStatus } from '../types'
@@ -16,6 +17,7 @@ const STATUS_ORDER: GuestStatus[] = ['confirmed', 'pending', 'invited', 'decline
 export default function Guests() {
   const { data, t, lang, dispatch, userName, access } = useStore()
   const editable = access.guests === 'edit'
+  const [invite,setInvite]=useState<Guest>()
   const [editing, setEditing] = useState<Guest | null>(null)
   const [adding,setAdding] = useState<'choose'|'family'|'couple'|'single'|null>(null)
   const [filter, setFilter] = useState<GuestStatus | 'all'>('all')
@@ -74,6 +76,8 @@ export default function Guests() {
           if(saved){setFilter('all');setQuery('')}
         }}
       />}
+      {access.admin && invite && data.guests.some(g=>g.id===invite.id && g.updatedAt===invite.updatedAt) &&
+        <Invitation guest={invite} close={()=>setInvite(undefined)}/>}
       <div className="card guest-summary">
         <div>
           <div className="ps-label">{t('totalGuests')}</div>
@@ -85,7 +89,7 @@ export default function Guests() {
         </div>
         <div>
           <div className="ps-label">{lang === 'de' ? 'Ohne Antwort' : 'Awaiting RSVP'}</div>
-          <div className="ps-value">{people('pending') + people('invited')}</div>
+          <div className="ps-value">{awaitingReply(data.guests)}</div>
         </div>
       </div>
 
@@ -116,6 +120,7 @@ export default function Guests() {
             <div className="guest">
               <div className="guest-info">
                 <div className="guest-name">{g.name}{!!g.plusOne && <b className="companion">+{g.plusOne}</b>}</div>
+                {access.admin && <button className="rsvp-action" onClick={()=>setInvite(g)}>{de?'Einladung · RSVP':'Invite · RSVP'}</button>}
                 {(g.meal || g.notes) && <div className="guest-meta">{[g.meal,g.notes].filter(Boolean).join(' · ')}</div>}
               </div>
               {editable ? <div className="guest-actions">
@@ -127,13 +132,13 @@ export default function Guests() {
                     dispatch({
                       type: 'updateGuest',
                       user: userName ?? '?',
-                      guest: { ...g, status: e.target.value as GuestStatus },
+                      guest: { ...g, rsvpMaybe:undefined, status: e.target.value as GuestStatus },
                     })
                   }
                 >
                   {STATUS_ORDER.map((s) => (
                     <option key={s} value={s}>
-                      {statusLabel[s]}
+                      {s==='pending' && g.rsvpMaybe ? (de?'Vielleicht':'Maybe') : statusLabel[s]}
                     </option>
                   ))}
                 </select>
@@ -146,7 +151,7 @@ export default function Guests() {
                 >
                   <Trash2 size={16} aria-hidden />
                 </button>
-              </div> : <span className="status-select">{statusLabel[g.status]}</span>}
+              </div> : <span className="status-select">{g.rsvpMaybe ? (de?'Vielleicht':'Maybe') : statusLabel[g.status]}</span>}
             </div>
         )}/>
       </div>
@@ -163,6 +168,8 @@ function GuestForm({ original, onDone, couple }: { couple?:boolean; original?: G
   const [name, setName] = useState(original?.name ?? '')
   const [family,setFamily]=useState(original?.family ?? '')
   const [child,setChild]=useState(original?.child ?? false)
+  const [phone,setPhone]=useState(original?.phone ?? '')
+  const validPhone=!phone.trim() || /^\+?\d{5,15}$/.test(phone.replace(/[ ()-]/g,''))
   const [meal, setMeal] = useState(original?.meal ?? '')
   const [notes, setNotes] = useState(original?.notes ?? '')
   const [status, setStatus] = useState<GuestStatus>(original?.status ?? 'invited')
@@ -178,12 +185,15 @@ function GuestForm({ original, onDone, couple }: { couple?:boolean; original?: G
   const duplicate = data.guests.some(g => g.id !== original?.id && g.name.toLowerCase() === name.trim().toLowerCase())
 
   function save() {
+    if (!validPhone) return
     if (!validName || !fits || stale || fullName.length>80) return
     const user = userName ?? '?'
     const guest: Guest = {
       id: original?.id ?? uid('guest'),
       family: data.guests.find(g=>g.family && familyKey(householdName(g.family,lang==='de'))===familyKey(fullName))?.family || fullName || undefined,
       child:child || undefined,
+      rsvpMaybe:status==='pending'?original?.rsvpMaybe:undefined,
+      phone:access.admin?phone.trim() || undefined:undefined,
       name: name.trim(), meal: meal.trim() || undefined, notes: notes.trim() || undefined,
       plusOne, status, updatedAt: Date.now(), updatedBy: user,
     }
@@ -199,6 +209,11 @@ function GuestForm({ original, onDone, couple }: { couple?:boolean; original?: G
         <input placeholder="Sandra Lopez" value={name} onChange={e => setName(e.target.value)} autoFocus required />
       </label>
       {name && !validName && <small>{lang==='de'?'Vor- und Nachnamen eingeben':'Enter first and last name'}</small>}
+      {access.admin && <label className="field">
+        <span>{lang==='de'?'Telefon mit Landesvorwahl (optional)':'Phone with country code (optional)'}</span>
+        <input type="tel" autoComplete="off" maxLength={32} placeholder="+49 151 12345678" value={phone} onChange={e=>setPhone(e.target.value)} />
+      </label>}
+      {!validPhone && <small role="alert">{lang==='de'?'Bitte 5 bis 15 Ziffern eingeben.':'Enter 5 to 15 digits.'}</small>}
       {original && <label className="field"><span>{lang==='de'?'Familie (optional)':'Family (optional)'}</span>
         <input list="families" maxLength={80} value={family} onChange={e=>setFamily(e.target.value)} />
       </label>}
@@ -235,7 +250,7 @@ function GuestForm({ original, onDone, couple }: { couple?:boolean; original?: G
       {stale && <small role="alert">{lang === 'de' ? 'Eintrag geändert. Bitte erneut öffnen.' : 'Guest changed. Reopen to edit.'}</small>}
       <div className="form-actions">
         <button type="button" className="btn" onClick={() => onDone(false)}>{t('cancel')}</button>
-        <button className="btn primary" disabled={!validName || !fits || stale || fullName.length>80}>{original ? t('save') : t('add')}</button>
+        <button className="btn primary" disabled={!validPhone || !validName || !fits || stale || fullName.length>80}>{original ? t('save') : t('add')}</button>
       </div>
     </form>
   )

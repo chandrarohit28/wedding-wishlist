@@ -47,7 +47,7 @@ export default function Vendors({focusId}:{focusId?:string}){
     <div className="view-head">
       <h2 className="view-title">{t('vendors')}</h2>
       {editable && !editing && <button className="btn primary" onClick={()=>{setService('');setEditing('new')}}>
-        + {de?'Anbieter hinzufügen':'Add vendor'}
+        + {native ? (de?'Anbieter':'Vendor') : de?'Anbieter hinzufügen':'Add vendor'}
       </button>}
       {native && editable && !editing && <Ideas title={t('vendors')}>{close=><div className="idea-actions">
         {(de?['Location','Fotografie','Catering','Musik','Blumen','Transport','Styling']:['Venue','Photography','Catering','Music','Flowers','Transport','Styling']).map(s=>

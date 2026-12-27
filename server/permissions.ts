@@ -3,29 +3,8 @@ import { parsePlan } from '../src/persistence'
 import { occupiedSeats, partySizes, reconcileSeats } from '../src/seating'
 import type { AppData, Guest, SeatingTable, Task } from '../src/types'
 
-export function projectPlan(data: AppData, { id, access }: Member): AppData {
-  if (access.admin) return data
-  const assigned = access.tasks === 'assigned-edit' || access.tasks === 'assigned-read'
-  const tasks = access.tasks === 'none' ? [] : assigned
-    ? data.tasks.filter(t => t.assigneeId === id)
-    : data.tasks
-  const visible = new Set(tasks.map(t => t.category))
-  const { coupleNames, weddingDate, currency, venue, totalBudget } = data.settings
-  const seating = access.guests !== 'none' && access.seating !== 'none'
-  return {
-    settings: { ...(seating ? { hall: data.settings.hall, fixtures: data.settings.fixtures } : {}), coupleNames, weddingDate, currency, venue, ...(access.budget ? { totalBudget } : {}) },
-    activity: [],
-    tasks,
-    sections: access.tasks === 'none' ? [] : assigned
-      ? data.sections?.filter(s => visible.has(s.id))
-      : data.sections,
-    vendors: access.vendors==='read' || access.vendors==='edit' ? data.vendors ?? [] : [],
-    payments: access.payments === 'none' ? [] : data.payments,
-    guests: access.guests === 'none' ? [] : seating ? data.guests
-      : data.guests.map(({ table: _table, ...guest }) => guest),
-    seatingTables: seating ? data.seatingTables ?? [] : [],
-  }
-}
+import { projectPlan } from '../src/projectPlan'
+export { projectPlan }
 
 function allow(condition: boolean): asserts condition {
   if (!condition) throw new Error('Forbidden change')
@@ -146,9 +125,13 @@ export function mergePlan(data: AppData, submitted: unknown, member: Member): Ap
     const previous = new Map(data.guests.map(g => [g.id, g]))
     result.guests = stamp(data.guests, input.guests.map(g => {
       // Old free-form tags are historical data, not a way to assign a table.
-      const table = previous.get(g.id)?.table
+      const original = previous.get(g.id)
+      const table = original?.table
       allow(g.table === undefined || g.table === table)
-      return { ...g, table }
+      // Helpers submit a redacted view. Never trust a client-supplied contact,
+      // and restore hidden fields by stable guest ID, independent of list order.
+      allow(g.phone === undefined)
+      return { ...g, table, phone: original?.name === g.name ? original.phone : undefined }
     }), member, now)
   } else allow(same(input.guests, view.guests))
 

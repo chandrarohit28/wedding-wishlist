@@ -1,0 +1,40 @@
+.rsvp-action {
+  display:block; min-height:44px; padding:6px 0; border:0;
+  background:none; color:var(--accent); font:600 15px var(--font-ui);
+}
+dialog.rsvp-invitation {max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.rsvp-invitation header,.send-options {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rsvp-invitation header h2,.reply-form h2,.reply-confirm h2 {
+  margin:8px 0 16px;font:400 28px/1.16 var(--font-display);overflow-wrap:anywhere;
+}
+.rsvp-invitation > label,.reply-form button[aria-pressed],.reply-brand {
+  display:flex;align-items:center;gap:12px;min-height:48px;
+}
+.rsvp-invitation > label input {width:22px;height:22px;accent-color:var(--accent)}
+.rsvp-invitation > svg {display:block;width:min(100%,240px);margin:8px auto}
+.rsvp-invitation > input,.reply-form textarea {
+  width:100%;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;font:16px var(--font-ui);
+}
+.rsvp-invitation p,.reply-page p {line-height:1.55;overflow-wrap:anywhere}
+.rsvp-invitation > button,.send-options button,.reply-form > .primary {
+  width:100%;white-space:normal;min-height:50px;margin-top:10px;font-size:16px;
+}
+.reply-page {min-height:100dvh;padding:clamp(12px,5vw,56px);background:var(--bg)}
+.reply-page article {
+  max-width:460px;margin:0 auto;background:var(--card);border:1px solid var(--line);
+  padding:clamp(16px,5vw,34px);border-radius:24px;
+}
+.reply-brand {font:italic 22px var(--font-display);color:var(--accent)}
+.reply-form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.reply-form .lang-choice {justify-self:end;min-height:44px}
+.reply-form button[aria-pressed] {
+  border-radius:16px;border:2px solid var(--line);padding:16px;text-align:left;
+  font:600 18px var(--font-ui);background:var(--card);color:var(--ink);
+}
+.reply-form button[aria-pressed] svg {flex:none}
+.reply-form button[aria-pressed=true] {border-color:var(--accent);background:var(--accent-soft)}
+.reply-form label.field {font-size:17px;margin:8px 0}
+.reply-form .primary {font-size:18px;min-height:56px}
+.reply-confirm {padding-block:24px}
+.guest-actions {flex-wrap:wrap}
+.guest .guest-actions select {min-width:0;max-width:100%}

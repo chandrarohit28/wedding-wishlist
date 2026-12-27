@@ -1,3 +1,4 @@
+import { awaitingReply } from './seating'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildSeedData, starterTasks } from './seed'
 import { loadPlan, parsePlan, savePlan } from './persistence'
@@ -13,6 +14,19 @@ const plan = {
 const state = { data: plan, lang: 'en' as const, userName: 'Sam' }
 
 describe('Planner storage', () => {
+  it('keeps tentative replies distinct from unanswered invitations and validates contact data',()=>{
+    const maybe:Guest={...guest,status:'pending',rsvpMaybe:true,phone:'+49 (151) 234-5678',plusOne:1}
+    const guests=[maybe,{...guest,id:'b',status:'invited' as const,plusOne:2}]
+    for(const mode of ['backup','submission'] as const){
+      const restored=parsePlan(JSON.stringify({...plan,guests}),mode)
+      expect(restored.guests[0]).toMatchObject(maybe)
+      expect(awaitingReply(restored.guests)).toBe(3)
+      for(const invalid of [{phone:'not a phone'},{phone:'1'.repeat(16)},{rsvpMaybe:'yes'},{status:'declined'}]){
+        expect(()=>parsePlan(JSON.stringify({...plan,guests:[{...maybe,...invalid}]}),mode)).toThrow()
+      }
+    }
+  })
+
   it('keeps household names in backups and shared submissions', () => {
     const saved={...plan,guests:[{...guest,family:'Family Müller'}]}
     for(const mode of ['backup','submission'] as const){

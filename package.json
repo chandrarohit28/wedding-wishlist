@@ -20,7 +20,8 @@
     "lucide-react": "^1.94.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "toqr": "^0.1.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

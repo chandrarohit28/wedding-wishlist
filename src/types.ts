@@ -92,6 +92,8 @@ export interface Payment {
 export type GuestStatus = 'invited' | 'confirmed' | 'declined' | 'pending'
 
 export interface Guest {
+  rsvpMaybe?: boolean
+  phone?: string
   family?: string
   child?: boolean
   id: string

@@ -1,0 +1,69 @@
+.native .app .budget-group {
+  padding:12px;
+  border-radius:20px;
+  background:color-mix(in srgb,var(--accent-soft) 64%,var(--card));
+}
+.native .app .budget-group .main-item {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  text-align:left;
+  justify-content:space-between;
+  width:100%;
+  min-height:44px;
+  gap:6px;
+  font:inherit;
+  color:var(--ink);
+  background:none;
+  padding:0;
+  border:none;
+}
+.native .main-item span {flex:auto;overflow-wrap:anywhere;min-width:0}
+.native .main-item strong {font:650 16px var(--font-ui);overflow-wrap:anywhere;max-width:100%}
+.native .main-item svg {color:var(--accent);flex:none}
+.native .main-item[aria-expanded=true] svg {transform:rotate(180deg)}
+.native .budget-group > small {font-size:13px;overflow-wrap:anywhere}
+.native .budget-group header {flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
+.native .budget-group header .btn {min-height:44px}
+.native .app .budget-group[data-expanded=false] > .pay {display:none}
+.native .budget-group > .pay {margin:0;padding-inline:12px;min-width:0}
+.native .app .budget-group .pay .pay-top {padding-block:12px;gap:6px}
+.native .app .budget-group .pay-top .pay-name {font-size:15px}
+.native .app .budget-group .pay-top .pay-badge {font-size:11px}
+.native .app .payments-view .subitem-toggle {
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  gap:8px;
+  color:var(--ink);
+  font-size:15px;
+}
+.native .subitem-toggle input {height:20px;width:20px;flex:none;accent-color:var(--accent)}
+.native .payments-view .field small {line-height:1.45;font-weight:400;color:var(--ink-2)}
+
+/* Keep the list compact. The item's full status and progress live inside its disclosure. */
+.native .app .budget-group > .pay:not([open]) .pay-top {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  min-height:54px;
+  padding-block:8px;
+}
+.native .app .budget-group > .pay:not([open]) .pay-top .pay-name {
+  flex:1 1 92px;
+  overflow-wrap:anywhere;
+}
+.native .app .budget-group > .pay:not([open]) .pay-top strong {
+  margin-left:auto;
+  font-size:14px;
+  overflow-wrap:anywhere;
+  max-width:100%;
+}
+.native .app .budget-group > .pay:not([open]) .pay-top :is(.pay-badge,.pay-bar) {display:none}
+.native .app .budget-group > .pay:not([open]) .pay-top > svg {flex:none}
+.native .app .budget-group > .pay:not([open]) .vendor-jump {
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:left;
+}
